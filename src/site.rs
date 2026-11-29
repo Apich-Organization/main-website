@@ -19,6 +19,8 @@ pub const OPEN_COLLECTIVE: &str = "https://opencollective.com/apich-organization
 pub const OPEN_COLLECTIVE_PROJECTS: &str = "https://opencollective.com/apich-organization/projects";
 pub const DISCORD: &str = "https://discord.gg/D5e2czMTT9";
 pub const ZULIP: &str = "https://apich.zulipchat.com/";
+pub const FORUM: &str = "https://forum.apich.org/";
+pub const DOCS_SITE: &str = "https://docs.apich.org/";
 pub const STATUS_PAGE: &str = "https://status.apich.org/";
 pub const BLOG_LEGACY: &str = "https://blog.apich.org/";
 
@@ -95,5 +97,48 @@ pub const PILLARS: &[Pillar] = &[
         role: "Engineering",
         body: "Applied work with organizations that depend on our stack in production.",
         href: "/contact/",
+    },
+];
+
+/// A group of organizations acknowledged for in-kind, technical, or fiscal support.
+pub struct AckGroup {
+    pub label: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+    pub entities: &'static [&'static str],
+}
+
+pub const ACKNOWLEDGMENTS: &[AckGroup] = &[
+    AckGroup {
+        label: "In-kind sponsorship",
+        title: "Infrastructure & tooling",
+        description: "Organizations supporting Apich Organization through in-kind sponsorship of communication, documentation, and operational infrastructure.",
+        entities: &[
+            "Kandra Labs, Inc.",
+            "Zulip Foundation",
+            "Mintlify, Inc.",
+            "Open Finance Consortium Inc.",
+            "OFi Technologies LLC",
+        ],
+    },
+    AckGroup {
+        label: "Support & sponsorship",
+        title: "Support, assistance & backing",
+        description: "Organizations providing technical support, ecosystem assistance, and other forms of sponsorship and backing.",
+        entities: &[
+            "GPTZero LLC",
+            "OpenAI Group PBC",
+            "Rust Foundation",
+            "GitHub, Inc.",
+        ],
+    },
+    AckGroup {
+        label: "Fiscal hosting & governance",
+        title: "Fiscal hosting, governance & growth",
+        description: "Partners providing fiscal hosting services, project governance support, Q&A guidance, and ongoing help as the organization grows.",
+        entities: &[
+            "Open Source Collective",
+            "Patreon, Inc.",
+        ],
     },
 ];

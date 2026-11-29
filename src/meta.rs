@@ -210,6 +210,8 @@ pub fn jsonld_for(route: Route) -> Vec<String> {
         "sameAs": [
             crate::site::GITHUB_ORG,
             crate::site::OPEN_COLLECTIVE,
+            crate::site::DOCS_SITE,
+            crate::site::FORUM,
             crate::site::ZULIP,
             crate::site::DISCORD
         ],

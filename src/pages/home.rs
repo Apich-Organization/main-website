@@ -102,7 +102,12 @@ pub fn HomePage() -> impl IntoView {
                         "Compare all projects"
                         <Icon name="arrow-right" />
                     </a>
-                    <span class="block-note">"API documentation and a changelog, where the ecosystem provides them."</span>
+                    <a class="btn btn-ghost" href=DOCS_SITE target="_blank" rel="noopener noreferrer">
+                        <Icon name="book" class="icon-sm" />
+                        "Documentation hub"
+                        <Icon name="arrow-up-right" class="icon-xs" />
+                    </a>
+                    <span class="block-note">"API documentation, Mintlify guides at docs.apich.org, and a changelog."</span>
                 </div>
             </div>
         </section>
@@ -128,6 +133,16 @@ pub fn HomePage() -> impl IntoView {
                         <li class="row" style="gap:.55rem">
                             <Icon name="check" class="icon-sm" />
                             <span class="muted">"rssn ships C and C++ headers alongside the Rust API."</span>
+                        </li>
+                        <li class="row" style="gap:.55rem">
+                            <Icon name="check" class="icon-sm" />
+                            <span class="muted">
+                                "Guides and architecture notes live on "
+                                <a href=DOCS_SITE target="_blank" rel="noopener noreferrer" style="text-decoration:underline">"docs.apich.org"</a>
+                                "; questions go to "
+                                <a href=FORUM target="_blank" rel="noopener noreferrer" style="text-decoration:underline">"forum.apich.org"</a>
+                                "."
+                            </span>
                         </li>
                     </ul>
                 </div>
@@ -214,15 +229,57 @@ pub fn HomePage() -> impl IntoView {
             </div>
         </section>
 
+        // ── Acknowledgments ────────────────────────────────────────────────
+        <section class="section">
+            <div class="page-wrap">
+                <SectionHead
+                    eyebrow="Acknowledgments"
+                    title="Backed by infrastructure and ecosystem partners"
+                    lead="We are grateful to the organizations providing in-kind sponsorship, technical support, and fiscal hosting and governance."
+                />
+                <div class="grid grid-3">
+                    {ACKNOWLEDGMENTS.iter().map(|g| {
+                        let items = g.entities.iter().map(|e| view! {
+                            <li class="ack-item">{*e}</li>
+                        }).collect_view();
+                        view! {
+                            <div class="glass card ack-card">
+                                <span class="badge badge-neutral">{g.label}</span>
+                                <h3>{g.title}</h3>
+                                <p class="ack-desc">{g.description}</p>
+                                <ul class="ack-list">{items}</ul>
+                            </div>
+                        }
+                    }).collect_view()}
+                </div>
+                <div class="row" style="margin-top:1.5rem">
+                    <a class="btn btn-ghost btn-sm" href="/sponsor/#acknowledgments">
+                        "Full acknowledgments & sponsorship"
+                        <Icon name="arrow-right" class="icon-xs" />
+                    </a>
+                </div>
+            </div>
+        </section>
+
         // ── Community ──────────────────────────────────────────────────────
         <section class="section section--tight">
             <div class="page-wrap">
                 <SectionHead
                     eyebrow="Community"
                     title="Where the work happens"
-                    lead="Issues and pull requests on GitHub, longer discussions on Zulip, and everything else on Discord."
+                    lead="Guides on docs.apich.org, long-form discussions on the official forum, code on GitHub, and real-time chat on Zulip and Discord."
                 />
                 <div class="link-grid">
+                    <a class="link-card" href=DOCS_SITE target="_blank" rel="noopener noreferrer">
+                        <Icon name="book" />
+                        <span class="label">"Documentation"</span>
+                        <span class="sub">"Mintlify docs"</span>
+                    </a>
+                    <a class="link-card" href=FORUM target="_blank" rel="noopener noreferrer">
+                        <Icon name="users" />
+                        <span class="label">"Forum"</span>
+                        <span class="sub">"forum.apich.org"</span>
+                    </a>
                     <a class="link-card" href=GITHUB_ORG target="_blank" rel="noopener noreferrer">
                         <Icon name="github" />
                         <span class="label">"GitHub"</span>

@@ -102,6 +102,16 @@ pub fn ContactPage() -> impl IntoView {
                     lead="Most day-to-day conversation happens in the open. Prefer these over email for anything that is not sensitive."
                 />
                 <div class="link-grid">
+                    <a class="link-card" href=FORUM target="_blank" rel="noopener noreferrer">
+                        <Icon name="users" />
+                        <span class="label">"Forum"</span>
+                        <span class="sub">"discussions · Q&A"</span>
+                    </a>
+                    <a class="link-card" href=DOCS_SITE target="_blank" rel="noopener noreferrer">
+                        <Icon name="book" />
+                        <span class="label">"Documentation"</span>
+                        <span class="sub">"Mintlify docs"</span>
+                    </a>
                     <a class="link-card" href=GITHUB_ORG target="_blank" rel="noopener noreferrer">
                         <Icon name="github" />
                         <span class="label">"GitHub"</span>

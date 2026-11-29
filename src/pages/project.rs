@@ -141,13 +141,35 @@ pub fn ProjectPage(project: Project) -> impl IntoView {
     let links = d
         .links
         .iter()
+        .copied()
+        .chain([
+            (
+                "Documentation hub",
+                "docs.apich.org",
+                crate::site::DOCS_SITE,
+            ),
+            ("Community forum", "forum.apich.org", crate::site::FORUM),
+        ])
         .map(|(label, sub, href)| {
             view! {
-                <a class="link-card" href=*href target="_blank" rel="noopener noreferrer">
+                <a class="link-card" href=href target="_blank" rel="noopener noreferrer">
                     <Icon name="arrow-up-right" class="icon-sm" />
-                    <span class="label">{*label}</span>
-                    <span class="sub">{*sub}</span>
+                    <span class="label">{label}</span>
+                    <span class="sub">{sub}</span>
                 </a>
+            }
+        })
+        .collect_view();
+
+    let architecture = d
+        .architecture
+        .iter()
+        .map(|(path, desc)| {
+            view! {
+                <div class="arch-item">
+                    <code class="arch-path">{*path}</code>
+                    <p>{*desc}</p>
+                </div>
             }
         })
         .collect_view();
@@ -300,6 +322,23 @@ pub fn ProjectPage(project: Project) -> impl IntoView {
                             </Block>
                         })}
 
+                        {(!d.architecture.is_empty()).then(|| view! {
+                            <Block id="architecture" title="Repository structure" note="crates & modules">
+                                <div class="arch-grid">{architecture}</div>
+                            </Block>
+                        })}
+
+                        {d.example.map(|ex| view! {
+                            <Block id="example" title="In practice" note=ex.note>
+                                <CodeBlock
+                                    title=ex.title
+                                    html=ex.html
+                                    plain=ex.plain
+                                />
+                                <p class="contact-note">{ex.caption}</p>
+                            </Block>
+                        })}
+
                         {d.table.map(|t| view! {
                             <Block id="data" title=t.title note=t.note>
                                 {bench}
@@ -337,6 +376,12 @@ pub fn ProjectPage(project: Project) -> impl IntoView {
                                 })}
                                 {(!d.mechanisms.is_empty()).then(|| view! {
                                     <li><a href="#design">"How it works"</a></li>
+                                })}
+                                {(!d.architecture.is_empty()).then(|| view! {
+                                    <li><a href="#architecture">"Repository structure"</a></li>
+                                })}
+                                {d.example.is_some().then(|| view! {
+                                    <li><a href="#example">"In practice"</a></li>
                                 })}
                                 {d.table.map(|t| view! {
                                     <li><a href="#data">{t.title}</a></li>

@@ -154,6 +154,31 @@ pub fn SponsorPage() -> impl IntoView {
             </div>
         </section>
 
+        <section class="section" id="acknowledgments">
+            <div class="page-wrap">
+                <SectionHead
+                    eyebrow="Acknowledgments"
+                    title="Organizations that make this possible"
+                    lead="Beyond financial contributions on Open Collective, Apich Organization relies on in-kind infrastructure, technical support, and fiscal and governance partners."
+                />
+                <div class="grid grid-3">
+                    {ACKNOWLEDGMENTS.iter().map(|g| {
+                        let items = g.entities.iter().map(|e| view! {
+                            <li class="ack-item">{*e}</li>
+                        }).collect_view();
+                        view! {
+                            <div class="glass card ack-card">
+                                <span class="badge badge-neutral">{g.label}</span>
+                                <h3>{g.title}</h3>
+                                <p class="ack-desc">{g.description}</p>
+                                <ul class="ack-list">{items}</ul>
+                            </div>
+                        }
+                    }).collect_view()}
+                </div>
+            </div>
+        </section>
+
         <section class="section">
             <div class="page-wrap split">
                 <div class="stack">

@@ -4,7 +4,7 @@ use wasm_bindgen::JsCast;
 
 use crate::components::ui::Icon;
 use crate::route::Route;
-use crate::site::{GITHUB_ORG, OPEN_COLLECTIVE};
+use crate::site::{DOCS_SITE, FORUM, GITHUB_ORG, OPEN_COLLECTIVE};
 
 /// Primary navigation. Links are plain anchors pointing at real, prerendered
 /// URLs; on the client the router upgrades them to instant navigations.
@@ -49,6 +49,14 @@ pub fn Nav() -> impl IntoView {
                     </a>
                     <a class="nav-link" href="/contact/" class:active=move || section() == "contact">
                         "Contact"
+                    </a>
+                    <a class="nav-link nav-link--ext" href=DOCS_SITE target="_blank" rel="noopener noreferrer">
+                        "Docs"
+                        <Icon name="arrow-up-right" class="icon-xs" />
+                    </a>
+                    <a class="nav-link nav-link--ext" href=FORUM target="_blank" rel="noopener noreferrer">
+                        "Forum"
+                        <Icon name="arrow-up-right" class="icon-xs" />
                     </a>
                 </nav>
 
@@ -105,6 +113,8 @@ pub fn Nav() -> impl IntoView {
                 <a class="drawer-link" href="/blog/" on:click=move |_| menu_open.set(false)>"Blog"</a>
                 <a class="drawer-link" href="/sponsor/" on:click=move |_| menu_open.set(false)>"Sponsor"</a>
                 <a class="drawer-link" href="/contact/" on:click=move |_| menu_open.set(false)>"Contact"</a>
+                <a class="drawer-link" href=DOCS_SITE target="_blank" rel="noopener noreferrer" on:click=move |_| menu_open.set(false)>"Docs"</a>
+                <a class="drawer-link" href=FORUM target="_blank" rel="noopener noreferrer" on:click=move |_| menu_open.set(false)>"Forum"</a>
                 <div class="drawer-foot">
                     <a class="btn btn-ghost btn-sm" href=GITHUB_ORG target="_blank" rel="noopener noreferrer">
                         <Icon name="github" />"GitHub"

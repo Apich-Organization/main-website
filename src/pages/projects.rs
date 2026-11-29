@@ -4,7 +4,7 @@ use crate::components::blocks::{AllReposCard, ProjectCard};
 use crate::components::ui::{Icon, SectionHead};
 use crate::content::projects;
 use crate::route::Project;
-use crate::site::OPEN_COLLECTIVE_PROJECTS;
+use crate::site::{DOCS_SITE, FORUM, OPEN_COLLECTIVE_PROJECTS};
 
 #[component]
 pub fn ProjectsPage() -> impl IntoView {
@@ -110,8 +110,9 @@ pub fn ProjectsPage() -> impl IntoView {
                         <span class="pillar-icon"><Icon name="book" class="icon-lg" /></span>
                         <h3 style="margin-top:.6rem">"Documented, not just released"</h3>
                         <p style="margin-top:.4rem">
-                            "Public API documentation on docs.rs, a changelog per release, and a
-                             README that states what the project does not do."
+                            "Guides on our Mintlify hub (docs.apich.org), public API documentation on
+                             docs.rs, a changelog per release, and a README that states what the
+                             project does not do."
                         </p>
                     </div>
                     <div class="glass card">
@@ -134,6 +135,16 @@ pub fn ProjectsPage() -> impl IntoView {
                 </div>
 
                 <div class="row" style="margin-top:2rem">
+                    <a class="btn btn-ghost" href=DOCS_SITE target="_blank" rel="noopener noreferrer">
+                        <Icon name="book" class="icon-sm" />
+                        "Documentation hub"
+                        <Icon name="arrow-up-right" class="icon-sm" />
+                    </a>
+                    <a class="btn btn-ghost" href=FORUM target="_blank" rel="noopener noreferrer">
+                        <Icon name="users" class="icon-sm" />
+                        "Community forum"
+                        <Icon name="arrow-up-right" class="icon-sm" />
+                    </a>
                     <a class="btn btn-ghost" href=OPEN_COLLECTIVE_PROJECTS target="_blank" rel="noopener noreferrer">
                         "Project collectives"
                         <Icon name="arrow-up-right" class="icon-sm" />

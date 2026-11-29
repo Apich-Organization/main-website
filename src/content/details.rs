@@ -22,9 +22,20 @@ pub struct Figure {
     pub caption: &'static str,
 }
 
+#[derive(Clone, Copy)]
+pub struct CodeExample {
+    pub title: &'static str,
+    pub note: &'static str,
+    pub html: &'static str,
+    pub plain: &'static str,
+    pub caption: &'static str,
+}
+
 pub struct ProjectDetail {
     pub intro: &'static [&'static str],
     pub mechanisms: &'static [(&'static str, &'static str)],
+    pub architecture: &'static [(&'static str, &'static str)],
+    pub example: Option<CodeExample>,
     pub table: Option<DataTable>,
     pub figures: &'static [Figure],
     pub install_title: &'static str,
@@ -52,8 +63,9 @@ pub fn get(p: Project) -> &'static ProjectDetail {
 static DTACT: ProjectDetail = ProjectDetail {
     intro: &[
         "dtact is a non-preemptive, stackful coroutine runtime. Instead of compiling async code into state machines, it gives every task its own stack and switches between them with hand-written assembly. That one decision makes the rest possible: a suspended task keeps its C stack, so foreign code can suspend and resume it.",
-        "Scheduling is a peer-to-peer mesh rather than a global work-stealing queue. Workers exchange work through bounded lock-free mailboxes, so a saturated core deflects its backlog into a neighbouring cache domain instead of contending on one shared structure.",
-        "Contexts are carved out of a pre-allocated arena, which turns spawning into an index allocation, and futures small enough to fit are placed on the fiber's own stack. The project is explicit about the trade-off: a yield is a full register switch, heavier than a stackless runtime, and worth it when the work between yields is substantial or when C has to participate.",
+        "Scheduling is a peer-to-peer mesh rather than a global work-stealing queue. Workers exchange work through bounded lock-free mailboxes, so a saturated core deflects its backlog into a neighbouring cache domain instead of contending on one shared structure. That makes it a strong fit for Bag-of-Tasks (BoT) workloads at moderate-to-high load and parallel batch computation.",
+        "Contexts are carved out of a pre-allocated arena (ContextPool), which turns spawning into an index allocation, and futures small enough to fit are placed on the fiber's own stack. The project is explicit about the trade-off: a yield is a full register switch, heavier than a stackless runtime, and worth it when the work between yields is substantial or when C has to participate.",
+        "Alongside the core scheduler, dtact-util provides async I/O (io, fs, process, signal, stream, timer) with selectable backends: a native lock-free driver (io_uring on Linux, IOCP on Windows, kqueue via mio elsewhere), a tokio wrapper for high-churn short-lived connections, and a standalone sync module.",
     ],
     mechanisms: &[
         (
@@ -81,6 +93,43 @@ static DTACT: ProjectDetail = ProjectDetail {
             "Safety0 performs no overflow check, Safety1 checks a canary at termination, Safety2 checks at every suspension. Trips are counted, and named fibers appear in diagnostics.",
         ),
     ],
+    architecture: &[
+        (
+            "src/dta_scheduler.rs",
+            "Decentralized P2P mesh scheduler, bounded lock-free mailboxes, and work-deflection logic.",
+        ),
+        (
+            "src/context_switch.rs",
+            "Hand-written assembly context switchers for x86_64, AArch64, and RISC-V (float/no-float, same-thread/cross-thread).",
+        ),
+        (
+            "src/memory_management.rs",
+            "Pre-allocated lock-free ContextPool arena, zero-copy future placement, and canary stack guards.",
+        ),
+        (
+            "src/future_bridge.rs & src/c_ffi.rs",
+            "Rust Future polling bridge and C/C++ FFI bindings (dtact.h, dtact.hpp generated via cbindgen).",
+        ),
+        (
+            "dtact-macros/",
+            "Procedural macros #[dtact_init], #[task], and #[export_fiber] exposing all 7 spawn-time knobs.",
+        ),
+        (
+            "dtact-util/",
+            "Async I/O (io, fs, process, signal, stream, timer) with selectable native, tokio, and sync backends plus C ABI (dtact_util.h).",
+        ),
+        (
+            "benches/ & fuzz/ & tests/",
+            "7 Criterion benchmark suites (including NUMA cost model), libFuzzer targets, plus Loom and proptest concurrency tests.",
+        ),
+    ],
+    example: Some(CodeExample {
+        title: "rust — examples/rust_async.rs",
+        note: "stackful fibers",
+        html: "use dtact::{dtact_await, dtact_init, spawn, task, yield_now};\n\n#[task(priority = <span class=\"s\">\"Normal\"</span>, kind = <span class=\"s\">\"Compute\"</span>, stack = <span class=\"s\">\"256K\"</span>)]\nasync fn worker(id: u32) {\n    for i in 0..3 {\n        println!(<span class=\"s\">\"[Fiber {id}] step {i}\"</span>);\n        yield_now().await;\n    }\n}\n\n#[dtact_init(workers = 4, stack = <span class=\"s\">\"256K\"</span>, capacity = <span class=\"s\">\"1024\"</span>)]\nfn main() {\n    let handles: Vec&lt;_&gt; = (0..5).map(|i| spawn(worker(i))).collect();\n    for h in handles {\n        dtact_await(h);\n    }\n}",
+        plain: "use dtact::{dtact_await, dtact_init, spawn, task, yield_now};\n\n#[task(priority = \"Normal\", kind = \"Compute\", stack = \"256K\")]\nasync fn worker(id: u32) {\n    for i in 0..3 {\n        println!(\"[Fiber {id}] step {i}\");\n        yield_now().await;\n    }\n}\n\n#[dtact_init(workers = 4, stack = \"256K\", capacity = \"1024\")]\nfn main() {\n    let handles: Vec<_> = (0..5).map(|i| spawn(worker(i))).collect();\n    for h in handles {\n        dtact_await(h);\n    }\n}",
+        caption: "Each #[task] fiber runs on its own 256 KiB stack in the pre-allocated ContextPool and can yield cooperatively across Rust or C frames.",
+    }),
     table: Some(DataTable {
         title: "Measured performance",
         note: "project benchmarks",
@@ -118,9 +167,10 @@ static DTACT: ProjectDetail = ProjectDetail {
 
 static ENSIA: ProjectDetail = ProjectDetail {
     intro: &[
-        "Ensia (OLLVM-Next) is an LLVM-based obfuscation framework that continues the Hikari lineage with a transformation engine rebuilt for LLVM 21 and later. It targets Linux, Windows (MSVC, clang-cl, MinGW), macOS, iOS and Android, with first-class support for x86_64, AArch64 and i386.",
-        "The design rejects the virtualizer's single point of failure. There is no central interpreter to devirtualise; fifteen passes are interleaved across a twelve-stage cascade, so the output of each pass is the input of the next and an analyst has to survive the composition rather than defeat one mechanism.",
-        "Support is tiered rather than claimed uniformly: Linux and Windows on x86_64 and AArch64 are release blockers, macOS and FreeBSD follow, and the rest — OpenBSD, iOS, Android, RISC-V, i386 — is best-effort with issue response only.",
+        "Ensia (OLLVM-Next) is an LLVM-based obfuscation framework that continues the Hikari lineage with a transformation engine rebuilt for LLVM 21 and later (including LLVM 22 and 23+). It targets Linux, Windows (MSVC, clang-cl, MinGW), macOS, iOS and Android, with first-class support for x86_64, AArch64 and i386.",
+        "The design rejects the virtualizer's single point of failure. There is no central interpreter to devirtualise; fifteen passes are interleaved across a twelve-stage non-linear cascade, so the output of each pass is the input of the next and an analyst has to survive the composition rather than defeat one mechanism.",
+        "Four built-in presets (low, mid, high, max) and structured TOML policies (ensia.toml) let teams balance protection strength against code size and compile time. Integration works with both Clang (-fpass-plugin) and Rust (rustc -Z llvm-plugins).",
+        "Support is tiered rather than claimed uniformly: Linux and Windows on x86_64 and AArch64 are release blockers (Tier 0), macOS and FreeBSD follow (Tier 1), and the rest — OpenBSD, iOS, Android, RISC-V, i386 — is best-effort with issue response only (Tier 2).",
     ],
     mechanisms: &[
         (
@@ -148,6 +198,47 @@ static ENSIA: ProjectDetail = ProjectDetail {
             "The pass plugin loads through clang's -fpass-plugin or rustc's -Z llvm-plugins. Configuration is discovered from ensia.toml, ENSIA_CONFIG or -mllvm, and presets run from low to max.",
         ),
     ],
+    architecture: &[
+        (
+            "obfuscation/Obfuscation.cpp & ObfConfig.cpp",
+            "12-stage cascading pass pipeline, TOML configuration loader (ensia.toml), preset profiles, and regex policy engine.",
+        ),
+        (
+            "obfuscation/ChaosStateMachine.cpp & Flattening.cpp",
+            "Q32 fixed-point logistic-map Chaos State Machine (2³² state space) with cellular-automaton attractors and branchless CFF fallback.",
+        ),
+        (
+            "obfuscation/MBAObfuscation.cpp & Substitution.cpp",
+            "42 multivariate non-linear MBA identities over Z/(2^n)Z, contextual barriers, and algebraic instruction substitution.",
+        ),
+        (
+            "obfuscation/AntiHooking.cpp & AntiDebugging.cpp",
+            "Entry prologue guards, direct raw syscalls (/proc/self/status, prctl), hardware debug register checks, and data-flow entanglement.",
+        ),
+        (
+            "obfuscation/StringEncryption.cpp & ConstantEncryption.cpp",
+            "Vernam OTP + Rijndael GF(2⁸) string stubs with exit zeroization, plus two-phase MBA k-share and 4-round Feistel constant encryption.",
+        ),
+        (
+            "obfuscation/VectorObfuscation.cpp & IndirectBranch.cpp",
+            "128/256/512-bit SIMD lifting with lane permutations and Knuth multiplicative encrypted jump tables.",
+        ),
+        (
+            "obfuscation/RustCompat.cpp & compat/llvm22..23/",
+            "Rust frontend plugin compatibility and multi-version LLVM 21–23+ shims.",
+        ),
+        (
+            "benchmark/ & ctf/",
+            "8 cryptographic benchmark domains, 3 evaluation harnesses, and the official crackme challenge suite.",
+        ),
+    ],
+    example: Some(CodeExample {
+        title: "toml — ensia.toml",
+        note: "preset + passes",
+        html: "[global]\n<span class=\"k\">preset</span> = <span class=\"s\">\"mid\"</span>\n\n[passes.bcf]\n<span class=\"k\">enabled</span> = true\n<span class=\"k\">probability</span> = 60\n<span class=\"k\">entropy_chain</span> = true\n\n[passes.string_encryption]\n<span class=\"k\">enabled</span> = true\n<span class=\"k\">anti_dump</span> = true\n\n[passes.chaos_state_machine]\n<span class=\"k\">enabled</span> = true\n<span class=\"k\">warmup</span> = 128",
+        plain: "[global]\npreset = \"mid\"\n\n[passes.bcf]\nenabled = true\nprobability = 60\nentropy_chain = true\n\n[passes.string_encryption]\nenabled = true\nanti_dump = true\n\n[passes.chaos_state_machine]\nenabled = true\nwarmup = 128",
+        caption: "Ensia discovers ./ensia.toml automatically, or via ENSIA_CONFIG and -mllvm -ensia-config; individual pass tables override the base preset.",
+    }),
     table: Some(DataTable {
         title: "Measured expansion",
         note: "project benchmarks",
@@ -189,8 +280,9 @@ static ENSIA: ProjectDetail = ProjectDetail {
 static BINCODE: ProjectDetail = ProjectDetail {
     intro: &[
         "bincode-next is the maintained continuation of bincode: a binary encoder and decoder pair that adds no framing, no field names and no padding. The encoded object is at most the size it occupies in memory, and usually less.",
-        "The fork exists for a practical reason — RSSN and the wider ecosystem needed a serialization crate that was still maintained — and it has since grown its own engine: SIMD varint scanning, relative-pointer zero-copy, bit-level packing, schema fingerprinting and an RFC 8949 CBOR front end.",
-        "The format is specified rather than implied. A 64-bit schema fingerprint covers field names, types, order and configuration, so a format change (bincode to CBOR, endianness, integer encoding) produces a different fingerprint instead of silently corrupt data.",
+        "The fork exists for a practical reason — RSSN and the wider Rust ecosystem needed a serialization crate that was still maintained — and it has since grown its own engine on Rust edition 2024: SIMD varint scanning (SSE2 on x86_64, NEON on AArch64), relative-pointer zero-copy (ZeroBuilder, RelativePtr, DeepValidator), bit-level packing, schema fingerprinting and an RFC 8949 CBOR front end.",
+        "The format is specified rather than implied. A 64-bit schema fingerprint covers field names, types, order and configuration, so a format change (bincode to CBOR, endianness, integer encoding) produces a different fingerprint instead of silently corrupt data. Existing serde types work out of the box via the serde feature and #[bincode(with_serde)].",
+        "The crate is core-only by default (no_std) with opt-in alloc, std, static-size, and async-fiber features, and is verified with Miri, Loom, and property-based tests alongside a dedicated compatibility suite against bincode 1.x and 2.x.",
     ],
     mechanisms: &[
         (
@@ -218,6 +310,39 @@ static BINCODE: ProjectDetail = ProjectDetail {
             "The core is core-only; std adds io::Read/Write streaming, and alloc adds the owned containers. Each layer is a feature, not a separate crate.",
         ),
     ],
+    architecture: &[
+        (
+            "src/enc/ & src/de/",
+            "Core Encode/Decode traits, bit_writer/bit_reader for sub-byte packing, cbor (RFC 8949), deterministic mode, and async_fiber (UFA).",
+        ),
+        (
+            "src/varint/",
+            "SIMD-accelerated varint scanning using SSE2 on x86_64 and NEON on AArch64.",
+        ),
+        (
+            "src/config.rs & src/fingerprint.rs",
+            "Explicit Configuration builders (endianness, int encoding, format, limits) and 64-bit schema + config fingerprinting.",
+        ),
+        (
+            "src/features/",
+            "Layered feature flags (std, alloc, serde, zero-copy, static-size, bounded) keeping core no_std-compatible.",
+        ),
+        (
+            "derive/ (bincode_derive-next)",
+            "Procedural derive macros (Encode, Decode, BorrowDecode, BitPacked, Fingerprint, StaticSize, ZeroCopy) built on virtue-next.",
+        ),
+        (
+            "compatibility/",
+            "Cross-version wire compatibility test suite against bincode 1.x and 2.x.",
+        ),
+    ],
+    example: Some(CodeExample {
+        title: "rust — bit-packing + fingerprint",
+        note: "BitPacked + StaticSize",
+        html: "use bincode_next::{config, BitPacked, Fingerprint, StaticSize};\n\n#[derive(BitPacked, StaticSize, Fingerprint, PartialEq, Debug)]\nstruct Telemetry {\n    #[bincode(bits = 1)] is_active: bool,\n    #[bincode(bits = 1)] has_error: bool,\n    #[bincode(bits = 3)] mode: u8,\n}\n\nlet cfg = config::standard().with_bit_packing().with_fingerprint();\nlet t = Telemetry { is_active: true, has_error: false, mode: 5 };\nlet bytes = bincode_next::encode_to_vec(&amp;t, cfg)?;\nlet (decoded, _): (Telemetry, usize) = bincode_next::decode_from_slice(&amp;bytes, cfg)?;\nassert_eq!(decoded, t);",
+        plain: "use bincode_next::{config, BitPacked, Fingerprint, StaticSize};\n\n#[derive(BitPacked, StaticSize, Fingerprint, PartialEq, Debug)]\nstruct Telemetry {\n    #[bincode(bits = 1)] is_active: bool,\n    #[bincode(bits = 1)] has_error: bool,\n    #[bincode(bits = 3)] mode: u8,\n}\n\nlet cfg = config::standard().with_bit_packing().with_fingerprint();\nlet t = Telemetry { is_active: true, has_error: false, mode: 5 };\nlet bytes = bincode_next::encode_to_vec(&t, cfg)?;\nlet (decoded, _): (Telemetry, usize) = bincode_next::decode_from_slice(&bytes, cfg)?;\nassert_eq!(decoded, t);",
+        caption: "Consecutive #[bincode(bits = N)] fields pack into 1 byte on the wire, while with_fingerprint() prefixes a 64-bit schema and configuration hash.",
+    }),
     table: Some(DataTable {
         title: "Format at a glance",
         note: "specification",
@@ -253,9 +378,10 @@ static BINCODE: ProjectDetail = ProjectDetail {
 
 static RSSN: ProjectDetail = ProjectDetail {
     intro: &[
-        "rssn is a scientific computing library for Rust built around one idea: every symbolic operation is an identity transformation. Differentiating, integrating, solving and simplifying are all requests — diff(f, x), solve(eq, x) — rewritten by rule sets on a hash-consed e-graph until an equal closed form, or a number, is found.",
-        "That engine carries the rest of the crate. Calculus, algebra, differential equations, analysis and physics rule sets all lower to the same representation, and every scalar term carries an inferred dimension, so an answer reports its units as well as its value.",
-        "The same closed forms can then be compiled: to an SSA tape with reverse gradients and interval enclosures, or through Cranelift to machine code, or across rows on a CPU pool or a wgpu device. Symbolic and numeric paths share the operator registry rather than living in separate worlds.",
+        "rssn is a scientific computing library for Rust built around one idea: every symbolic operation is an identity transformation. Differentiating, integrating, solving and simplifying are all requests — diff(f, x), solve(eq, x) — rewritten by rule sets on a hash-consed e-graph DAG until an equal closed form, or a numeric witness, is extracted.",
+        "That engine carries the rest of the crate. Calculus, algebra, differential equations, analysis and physics rule sets all lower to the same representation, and every scalar term carries an inferred dimension with exact rational or symbolic exponents, so an answer reports its units as well as its value.",
+        "The same closed forms can then be compiled: to an SSA tape with reverse gradients and interval enclosures, or through Cranelift to machine code (jit), or across rows on a CPU pool or a wgpu device (with f32 and double-single f64 emulation). Arbitrary-precision interval arithmetic in kernels::mp scales up to ~9,800 decimal digits.",
+        "For scientific workflows and embedding, rssn includes round-trippable text, LaTeX, Typst, .npy, DataFrame, Parquet, HDF5, and NetCDF I/O, a deterministic Kernel Manifest with dynamic plugin loading (plugin-cdylib), C/C++ headers (rssn.h, rssn.hpp), and bindings for Python, Julia, and R.",
     ],
     mechanisms: &[
         (
@@ -283,6 +409,43 @@ static RSSN: ProjectDetail = ProjectDetail {
             "Time-stepping and discretised fields live outside the identity engine: FDM, FEM, FVM, BEM, CFD, molecular dynamics, SPH, spectral and multigrid solvers with ready-made scenarios.",
         ),
     ],
+    architecture: &[
+        (
+            "src/graph/",
+            "Domain-free e-graph engine: hash-consed DAG, union-find e-classes, open operator registry, tiered scheduler (Reduce → Normalize → Explore), and graph::dim.",
+        ),
+        (
+            "src/rules/",
+            "Modular mathematical rule sets: calculus, algebra, Gröbner/CAD, ODE/PDE, holonomic, Lie/geometric algebra, physics/QFT, discrete math, and numeric operators.",
+        ),
+        (
+            "src/kernels/",
+            "Plain numerical algorithms on f64/ndarray: quadrature, stiff ODE/SDE/PDE, dense/sparse/Krylov linalg, FFT/wavelets, convex/MILP, MCMC, meshgen, and kernels::mp.",
+        ),
+        (
+            "src/backend/",
+            "SSA tape IR with reverse autodiff & intervals, Cranelift JIT (jit), typed LIR, and backend::device (wgpu with f32 and double-single f64 + launch fusion).",
+        ),
+        (
+            "src/sim/",
+            "Time-stepping and field solvers outside the identity engine: FDM, FEM, FVM, BEM, CFD, molecular dynamics, SPH, spectral, multigrid, and sim::scenario::run.",
+        ),
+        (
+            "src/io/ & src/dim/",
+            "Text/LaTeX/Typst/plot I/O, .npy, DataFrame, Parquet, HDF5, NetCDF, plus CODATA constants and SI/natural/Planck unit systems.",
+        ),
+        (
+            "src/kernel/ & src/ffi/ & tools/rssn-api-gen/",
+            "Deterministic Kernel Manifest, dynamic Value ABI, plugin-cdylib, C/C++ headers (rssn.h/rssn.hpp), and generated Python/Julia/R bindings.",
+        ),
+    ],
+    example: Some(CodeExample {
+        title: "rust — Session::compute",
+        note: "symbolic + numeric",
+        html: "use rssn::api::*;\n\nlet s = Session::new();\nlet x = s.sym(<span class=\"s\">\"x\"</span>);\n\n<span class=\"c\">// Symbolic phase: a closed form</span>\nlet d = s.compute(diff(sin(x) * cos(x), x), &amp;Config::new())?;\nassert_eq!(d.term.to_string(), <span class=\"s\">\"cos(2*x)\"</span>);\n\n<span class=\"c\">// Numeric phase: evaluated at x = 0.0</span>\nlet n = s.compute(\n    diff(sin(x) * cos(x), x),\n    &amp;Config::new().numeric(1e-12).bind(<span class=\"s\">\"x\"</span>, 0.0),\n)?;\nassert_eq!(n.value, Some(1.0));",
+        plain: "use rssn::api::*;\n\nlet s = Session::new();\nlet x = s.sym(\"x\");\n\n// Symbolic phase: a closed form\nlet d = s.compute(diff(sin(x) * cos(x), x), &Config::new())?;\nassert_eq!(d.term.to_string(), \"cos(2*x)\");\n\n// Numeric phase: evaluated at x = 0.0\nlet n = s.compute(\n    diff(sin(x) * cos(x), x),\n    &Config::new().numeric(1e-12).bind(\"x\", 0.0),\n)?;\nassert_eq!(n.value, Some(1.0));",
+        caption: "The same expression graph serves both Target::Symbolic closed-form extraction and Target::Numeric evaluation with bound parameters.",
+    }),
     table: Some(DataTable {
         title: "Coverage at a glance",
         note: "from docs/MATH_COVERAGE.md",
@@ -318,8 +481,9 @@ static RSSN: ProjectDetail = ProjectDetail {
 static CARGO_SLIDE: ProjectDetail = ProjectDetail {
     intro: &[
         "cargo-slide is a presentation engine for people who would rather write a deck than lay one out. Slides are Typst markup; playback is a native Rust runtime on tiny-skia, so there is no browser engine, no Electron and no 60 MB of JavaScript between you and the next slide.",
-        "A deck can leave the machine in three shapes: a single executable that runs anywhere, a compressed .slide archive that plays in the viewer, or a static HTML/WASM bundle with no inline JavaScript for the web.",
-        "The editor is part of the tool. It renders the slides as vector graphics in the document flow, lets you edit the Typst inline on the canvas with debounced recompilation, and keeps an outline, speaker notes and a pacing estimate beside the deck.",
+        "A deck can leave the machine in three shapes: a self-contained single executable (~14–15 MB) that runs anywhere, a compressed .slide archive (~1 MB, LZMA2) that plays in slide-viewer, or a pure-Rust Leptos WebAssembly CSR bundle with zero inline JavaScript.",
+        "The multi-window desktop editor (slide-editor) renders vector slides directly in the document flow, lets you edit Typst inline on the canvas with debounced live recompilation, and includes a categorized insertion bar, outline sidebar, speaker-note pacing engine, and presentation health audit.",
+        "During playback, presenters get a 4-brush whiteboard (Pen, Highlighter, Neon, Arrow), laser pointer, audio DSP mixing, 13 built-in transitions, an interactive SQL/DSL HUD Data Inspector for live CSV/JSON/SQLite charts, and defense-in-depth deck encryption supporting YubiKey PIV tokens, BIP-39 mnemonics, zero-disk RAM unpacking, and ephemeral zeroization.",
     ],
     mechanisms: &[
         (
@@ -347,6 +511,43 @@ static CARGO_SLIDE: ProjectDetail = ProjectDetail {
             "A PIV token or a software key pair wraps the deck; the archive is decrypted into memory and the key material is zeroized afterwards.",
         ),
     ],
+    architecture: &[
+        (
+            "crates/slide-core/",
+            "Shared deck model (SlideDeck, Slide, Hotspot, StepFragment), Typst/SVG compilation pipeline, SQL/DSL chart engine, and cryptographic envelope + zeroization.",
+        ),
+        (
+            "crates/slide-player/",
+            "Native 60 FPS tiny-skia / minifb runtime, 13 transitions, 4-brush whiteboard, laser pointer, HUD Data Inspector, audio DSP (rodio), and anti-dump/anti-debug guards.",
+        ),
+        (
+            "crates/slide-theme/",
+            "Built-in slide themes, palettes, aspect ratios, and Typst macro helpers (slide.typ, theme.typ).",
+        ),
+        (
+            "crates/cargo-slide/",
+            "Cargo subcommand CLI (init, edit, run, dev, check, build, pack, export, serve, cross) with built-in cross-compilation.",
+        ),
+        (
+            "crates/slide-viewer/",
+            "Universal desktop viewer for .slide, .typ, and deck.json files with OS file-association installer (Linux .desktop, macOS .app, Windows Registry).",
+        ),
+        (
+            "crates/slide-editor/",
+            "Multi-window WYSIWYG desktop editor with inline Typst editing, categorized insertion bar, outline sidebar, pacing engine, health audit, and GUI encryption.",
+        ),
+        (
+            "crates/slide-web/",
+            "Pure-Rust Leptos WebAssembly CSR player with client-side decryption and TTL sessionStorage tokens.",
+        ),
+    ],
+    example: Some(CodeExample {
+        title: "typst — slides.typ",
+        note: "SQL-backed chart",
+        html: "#chart(\n  data: <span class=\"s\">\"assets/telemetry.db\"</span>,\n  sql: <span class=\"s\">\"SELECT service, p99_latency FROM traces WHERE p99_latency &gt; 50 ORDER BY p99_latency DESC\"</span>,\n  type: <span class=\"s\">\"bar\"</span>,\n  title: <span class=\"s\">\"High-Latency Microservices\"</span>\n)",
+        plain: "#chart(\n  data: \"assets/telemetry.db\",\n  sql: \"SELECT service, p99_latency FROM traces WHERE p99_latency > 50 ORDER BY p99_latency DESC\",\n  type: \"bar\",\n  title: \"High-Latency Microservices\"\n)",
+        caption: "Query CSV, JSON, or SQLite datasets directly from Typst markup; clicking the rendered chart during playback opens the interactive HUD Data Inspector.",
+    }),
     table: Some(DataTable {
         title: "Three deliverables",
         note: "delivery formats",
@@ -378,7 +579,7 @@ static VIRTUE: ProjectDetail = ProjectDetail {
     intro: &[
         "virtue is a helper for writing proc-macro derives. A derive macro is mostly boilerplate: parse the item, walk its fields, emit an impl, and get the generics, where-clauses and lifetimes right. virtue makes that declarative.",
         "You parse the input, get a Generator, and describe the impl you want — functions, arguments, bodies, attributes — through a typed API. The library owns the token plumbing, so a mistake is usually a compile error in your macro rather than a malformed expansion in your user's crate.",
-        "It is deliberately small. There are no required dependencies (proc-macro2 is optional), which keeps the cost of adding it to a proc-macro crate close to zero, and minor releases keep the API stable. The version it actually needs is recorded in the crate metadata; the policy only caps how high that can go.",
+        "Apich maintains virtue-next as a zero-required-dependency foundation for bincode_derive-next and other derive-heavy crates in the organization. proc-macro2 is strictly optional behind a Cargo feature, keeping compile-time overhead near zero while preserving strict semver stability across minor releases.",
     ],
     mechanisms: &[
         (
@@ -406,7 +607,45 @@ static VIRTUE: ProjectDetail = ProjectDetail {
             "proc-macro2 is behind a feature: crates that already depend on it enable it, and everyone else pays nothing.",
         ),
     ],
-    table: None,
+    architecture: &[
+        (
+            "src/parse/",
+            "Token-stream parser for derive inputs: data_type.rs, body.rs (structs & enums), attributes.rs, generics.rs (lifetimes, type params, where-clauses), and visibility.rs.",
+        ),
+        (
+            "src/generate/",
+            "Typed code builders: generator.rs, impl.rs, impl_for.rs, gen_struct.rs, gen_enum.rs, generate_item.rs, generate_mod.rs, and stream_builder.rs.",
+        ),
+        (
+            "src/error.rs & src/utils.rs",
+            "Spanned Error type converting directly to compile_error! token streams and token utilities.",
+        ),
+        (
+            "test/ & test/derive/",
+            "End-to-end proc-macro integration test workspace exercising structs, enums, generics, lifetimes, and helper attributes.",
+        ),
+    ],
+    example: Some(CodeExample {
+        title: "rust — proc_macro_derive",
+        note: "typed builder",
+        html: "use virtue::prelude::*;\n\n#[proc_macro_derive(YourDerive, attributes(some))]\npub fn derive_your(input: TokenStream) -&gt; TokenStream {\n    let parse = match Parse::new(input) {\n        Ok(p) =&gt; p,\n        Err(e) =&gt; return e.into_token_stream(),\n    };\n    let (mut generator, body) = parse.into_generator();\n    if let Body::Struct(_s) = body {\n        let _ = generator\n            .impl_for(<span class=\"s\">\"YourTrait\"</span>)\n            .and_then(|mut imp| {\n                imp.generate_fn(<span class=\"s\">\"your_fn\"</span>)\n                    .with_self_arg(FnSelfArg::RefSelf)\n                    .body(|b| { b.push_parsed(<span class=\"s\">\"println!(\\\"Hello\\\");\"</span>)?; Ok(()) })\n            });\n    }\n    generator.finish().unwrap_or_else(|e| e.into_token_stream())\n}",
+        plain: "use virtue::prelude::*;\n\n#[proc_macro_derive(YourDerive, attributes(some))]\npub fn derive_your(input: TokenStream) -> TokenStream {\n    let parse = match Parse::new(input) {\n        Ok(p) => p,\n        Err(e) => return e.into_token_stream(),\n    };\n    let (mut generator, body) = parse.into_generator();\n    if let Body::Struct(_s) = body {\n        let _ = generator\n            .impl_for(\"YourTrait\")\n            .and_then(|mut imp| {\n                imp.generate_fn(\"your_fn\")\n                    .with_self_arg(FnSelfArg::RefSelf)\n                    .body(|b| { b.push_parsed(\"println!(\\\"Hello\\\");\")?; Ok(()) })\n            });\n    }\n    generator.finish().unwrap_or_else(|e| e.into_token_stream())\n}",
+        caption: "Parse::new validates the item and generics once; Generator::impl_for emits the trait impl with lifetimes and where-clauses preserved.",
+    }),
+    table: Some(DataTable {
+        title: "Core API surface",
+        note: "virtue::prelude",
+        caption: "Primary types exposed by virtue-next for parsing derive inputs and emitting trait implementations.",
+        headers: ["Type / Feature", "Role", "Notes"],
+        rows: &[
+            ("Parse::new", "Parses struct or enum TokenStream", "Extracts generics, lifetimes, visibility, and attributes"),
+            ("Generator::impl_for", "Starts an impl Trait for Type block", "Copies generic parameters and where-clauses automatically"),
+            ("FnBuilder", "Declares fn signature, args, and body", "Supports self, &self, &mut self, and custom receivers"),
+            ("StreamBuilder", "Typed token stream accumulator", "Replaces quote! with checked token construction"),
+            ("Error", "Spanned macro diagnostic", "Converts directly to compile_error! via into_token_stream()"),
+            ("feature: proc-macro2", "Optional proc-macro2 bridge", "Off by default for zero required dependencies"),
+        ],
+    }),
     figures: &[],
     install_title: "toml — Cargo.toml",
     install_html: "[lib]\nproc-macro = <span class=\"k\">true</span>\n\n[dependencies]\n<span class=\"k\">virtue-next</span> = <span class=\"s\">\"{v}\"</span>",
@@ -423,9 +662,10 @@ static VIRTUE: ProjectDetail = ProjectDetail {
 
 static AEVIA: ProjectDetail = ProjectDetail {
     intro: &[
-        "Aevia is a functional language for scientific computing whose type system knows about dimensions. An expression such as 3 m + 2 s is rejected before the program runs, because metres and seconds do not add — and the compiler can say so at the point of the mistake.",
-        "The language is small on purpose and leans on RSSN for the hard parts: symbolic transformation, numerical algorithms and physical-unit metadata all come from the library, so an expression can be inspected symbolically in the REPL and evaluated numerically in the same session.",
-        "The toolchain is a CLI, a language server and a package manager, with an installer that verifies a SHA-256 checksum and the GitHub release attestation before anything is placed on PATH. The book, the standard-library reference and the language specification are published with the platform.",
+        "Aevia is a functional language for scientific computing whose type system knows about physical dimensions. An expression such as 3 m + 2 s is rejected before the program runs, because metres and seconds do not add — and the compiler reports the mismatch at the point of the mistake.",
+        "The language is implemented across two Cargo workspaces plus the sibling RSSN repository: a 15-crate Language Workspace (lexer, parser, dimension unifier, Core IR, 41 standard library modules, formatter, linter, doc builder, LSP, and DAP debugger) and a 6-crate Platform Workspace (aevia-pkg, PostgreSQL registry server, and Leptos SSR web frontend) that never links the numerical engine.",
+        "Checked modules cache interfaces on disk in the .aevi v4 format using bincode-next 3.2 and an FNV-1a checksum. Execution lowers typed ASTs to Administrative Normal Form (ANF) Core IR with explicit closure conversion and trampolined tail calls, compiling hot pure scalar functions to Cranelift machine code (@jit), offloading dense Float maps to wgpu, and scaling across Rayon worker replicas.",
+        "The toolchain ships as aevia, aevia-lsp, and aevia-pkg, with an installer that verifies a SHA-256 checksum and the GitHub release attestation before placing binaries on PATH. The interactive book, standard-library reference, and language specification live alongside the registry at aevia.apich.org.",
     ],
     mechanisms: &[
         (
@@ -453,7 +693,53 @@ static AEVIA: ProjectDetail = ProjectDetail {
             "The optional tutorial runner executes examples in a rootless container with no network and no host mounts.",
         ),
     ],
-    table: None,
+    architecture: &[
+        (
+            "crates/aevia-dim & aevia-syntax & aevia-types",
+            "Lexer/parser, physical dimension algebra (DimUnifier), row/shape typing, and RSSN overload resolution (OpKey).",
+        ),
+        (
+            "crates/aevia-ir & aevia-core",
+            "ANF lowering, closure conversion, BooleanFacts dead-branch pass, .aevi v4 disk cache, slot-frame IR evaluator, Cranelift @jit, wgpu offload, Rayon parallel replicas, and DAP debugger.",
+        ),
+        (
+            "crates/aevia-rssn & aevia-std",
+            "RSSN Kernel Manifest bridge (BLAKE3 hash) and 41 standard library modules (linalg, ode, pde, sde, fft, stats, special, sim, npy, etc.).",
+        ),
+        (
+            "crates/aevia-analysis & aevia-lsp",
+            "Protocol-agnostic semantic analysis (AnalysisCache, cursor index, actions) and JSON-RPC stdio language server.",
+        ),
+        (
+            "crates/aevia-fmt & aevia-doc & aevia-lint & aevia-cli",
+            "Formatter, non-executing doc builder, linter (@allow/@warn/@deny/@forbid), and the aevia CLI/REPL.",
+        ),
+        (
+            "platform/ (6 crates)",
+            "Separate Cargo workspace for aevia-pkg (signed publishing & lockfiles), aevia-registry-server, PostgreSQL store, Leptos SSR frontend, and doc renderer.",
+        ),
+    ],
+    example: Some(CodeExample {
+        title: "aevia — examples/kinematics.aev",
+        note: "dimensional types",
+        html: "module Kinematics\n\nlet g = 9.80665 m/s^2\n\nfn fall_time(h: Real[L]): Real[T] = sqrt(2 * h / g)\n\nfn main(): IO Unit = do\n    let h = 20.0 m\n    println(<span class=\"s\">\"fall time from {h} = {fall_time(h)}\"</span>)\n    match approx(fall_time(h)) with\n    | Ok(t) -&gt; println(<span class=\"s\">\"numerically       = {t}\"</span>)\n    | Err(e) -&gt; println(<span class=\"s\">\"approx failed: {e}\"</span>)",
+        plain: "module Kinematics\n\nlet g = 9.80665 m/s^2\n\nfn fall_time(h: Real[L]): Real[T] = sqrt(2 * h / g)\n\nfn main(): IO Unit = do\n    let h = 20.0 m\n    println(\"fall time from {h} = {fall_time(h)}\")\n    match approx(fall_time(h)) with\n    | Ok(t) -> println(\"numerically       = {t}\")\n    | Err(e) -> println(\"approx failed: {e}\")",
+        caption: "fall_time requires a length Real[L] and returns a time Real[T]; sqrt(2 * h / g) stays exact symbolically until approx converts it to a float.",
+    }),
+    table: Some(DataTable {
+        title: "Toolchain & commands",
+        note: "aevia · aevia-lsp · aevia-pkg",
+        caption: "Core binaries and subcommands shipped with the Aevia toolchain.",
+        headers: ["Command / Binary", "Purpose", "Notes"],
+        rows: &[
+            ("aevia check / run / test", "Type- and dimension-check, execute, or run tests", "Drives aevia-core/src/driver.rs"),
+            ("aevia (REPL)", "Interactive prompt with :type and :rssn-backend", "Inspects symbolic forms and dimensions live"),
+            ("aevia fmt / doc / lint", "Format, build static docs, and lint modules", "doc parses source as data without executing"),
+            ("aevia devices / toolchain", "Inspect SIMD/wgpu devices and manage channels", "Supports stable and nightly channels"),
+            ("aevia-lsp & aevia dap", "IDE language server and debug adapter", "Diagnostics, navigation, and breakpoints"),
+            ("aevia-pkg", "Package manager and registry client", "aevia.toml manifests, lockfiles, signed publishing"),
+        ],
+    }),
     figures: &[],
     install_title: "shell — install",
     install_html: "<span class=\"c\"># verify, then install the toolchain</span>\ncurl -fsSL https://aevia.apich.org/install.sh | sh\n\n<span class=\"c\"># check a model and run it</span>\naevia check examples/kinematics.aev\naevia run examples/kinematics.aev",

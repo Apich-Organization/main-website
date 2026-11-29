@@ -53,6 +53,12 @@ pub fn Footer() -> impl IntoView {
                         <a class="icon-btn" href=ZULIP target="_blank" rel="noopener noreferrer" aria-label="Zulip">
                             <Icon name="chat" />
                         </a>
+                        <a class="icon-btn" href=DOCS_SITE target="_blank" rel="noopener noreferrer" aria-label="Documentation">
+                            <Icon name="book" />
+                        </a>
+                        <a class="icon-btn" href=FORUM target="_blank" rel="noopener noreferrer" aria-label="Forum">
+                            <Icon name="users" />
+                        </a>
                         <a class="icon-btn" href=format!("mailto:{EMAIL_GENERAL}") aria-label="Email">
                             <Icon name="mail" />
                         </a>
@@ -78,6 +84,16 @@ pub fn Footer() -> impl IntoView {
                 <nav class="footer-col" aria-label="Elsewhere">
                     <h3 class="footer-head">"Elsewhere"</h3>
                     <ul>
+                        <li>
+                            <a class="footer-link" href=DOCS_SITE target="_blank" rel="noopener noreferrer">
+                                "Documentation"
+                            </a>
+                        </li>
+                        <li>
+                            <a class="footer-link" href=FORUM target="_blank" rel="noopener noreferrer">
+                                "Community forum"
+                            </a>
+                        </li>
                         <li>
                             <a class="footer-link" href=OPEN_COLLECTIVE target="_blank" rel="noopener noreferrer">
                                 "Open Collective"
