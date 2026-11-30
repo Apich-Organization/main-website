@@ -153,6 +153,16 @@ pub fn breadcrumbs(route: Route) -> Vec<(&'static str, String)> {
     trail
 }
 
+/// Canonical Markdown path for a route (`/index.md` for home, `/<slug>.md` otherwise).
+pub fn markdown_path(route: Route) -> String {
+    let p = route.path();
+    if p == "/" {
+        "/index.md".to_string()
+    } else {
+        format!("{}.md", p.trim_end_matches('/'))
+    }
+}
+
 /// Rewrites the document head after a client-side navigation, so that titles,
 /// descriptions, canonicals and social cards always describe the visible page.
 #[cfg(feature = "hydrate")]
@@ -180,7 +190,12 @@ pub fn apply_client(document: &web_sys::Document, route: Route) {
     set("meta[name=\"twitter:title\"]", &meta.title);
     set("meta[name=\"twitter:description\"]", &meta.description);
     set("meta[name=\"twitter:image\"]", &absolute(&meta.image));
+    set("meta[name=\"twitter:image:alt\"]", &meta.title);
     set_link("link[rel=\"canonical\"]", &canonical(route));
+    set_link(
+        "link[rel=\"alternate\"][type=\"text/markdown\"]",
+        &markdown_path(route),
+    );
 }
 
 /// Structured data for a route: an organization node on every page, a
@@ -207,6 +222,16 @@ pub fn jsonld_for(route: Route) -> Vec<String> {
         "slogan": crate::site::TAGLINE,
         "description": crate::site::DESCRIPTION,
         "email": crate::site::EMAIL_GENERAL,
+        "publishingPrinciples": "https://apich.org/security/",
+        "knowsAbout": [
+            "Scientific computing",
+            "Rust programming language",
+            "Compiler obfuscation",
+            "Binary serialization",
+            "High-performance computing",
+            "Physics-informed neural networks",
+            "Cybersecurity"
+        ],
         "sameAs": [
             crate::site::GITHUB_ORG,
             crate::site::OPEN_COLLECTIVE,
@@ -218,7 +243,8 @@ pub fn jsonld_for(route: Route) -> Vec<String> {
         "contactPoint": [
             { "@type": "ContactPoint", "contactType": "general", "email": crate::site::EMAIL_GENERAL, "availableLanguage": ["en"] },
             { "@type": "ContactPoint", "contactType": "security", "email": crate::site::EMAIL_SECURITY, "availableLanguage": ["en"] },
-            { "@type": "ContactPoint", "contactType": "research", "email": crate::site::EMAIL_RESEARCH, "availableLanguage": ["en"] }
+            { "@type": "ContactPoint", "contactType": "research", "email": crate::site::EMAIL_RESEARCH, "availableLanguage": ["en"] },
+            { "@type": "ContactPoint", "contactType": "administration", "email": crate::site::EMAIL_ADMIN, "availableLanguage": ["en"] }
         ]
     });
 
@@ -280,6 +306,34 @@ pub fn jsonld_for(route: Route) -> Vec<String> {
     }
 
     match route {
+        Route::Projects => {
+            blocks.push(
+                json!({
+                    "@context": "https://schema.org",
+                    "@type": "CollectionPage",
+                    "@id": "https://apich.org/projects/#collection",
+                    "name": "Projects — Apich Organization",
+                    "url": "https://apich.org/projects/",
+                    "description": "Maintained open-source projects from Apich Organization.",
+                    "publisher": { "@id": "https://apich.org/#organization" },
+                    "mainEntity": {
+                        "@type": "ItemList",
+                        "itemListElement": projects::all().enumerate().map(|(i, c)| json!({
+                            "@type": "ListItem",
+                            "position": i + 1,
+                            "item": {
+                                "@type": "SoftwareSourceCode",
+                                "name": c.id.name(),
+                                "url": format!("{}/projects/{}/", crate::site::SITE_URL, c.id.slug()),
+                                "softwareVersion": c.version,
+                                "applicationCategory": c.category
+                            }
+                        })).collect::<Vec<Value>>()
+                    }
+                })
+                .to_string(),
+            );
+        }
         Route::Project(p) => {
             let c = projects::get(p);
             let mut same_as = vec![c.repo.to_string()];
@@ -292,24 +346,57 @@ pub fn jsonld_for(route: Route) -> Vec<String> {
             if !c.docs.is_empty() {
                 same_as.push(c.docs.to_string());
             }
+            let mut node = json!({
+                "@context": "https://schema.org",
+                "@type": "SoftwareSourceCode",
+                "@id": format!("{}#software", canonical(route)),
+                "name": p.name(),
+                "description": c.summary,
+                "url": canonical(route),
+                "codeRepository": c.repo,
+                "programmingLanguage": c.languages,
+                "runtimePlatform": c.platforms,
+                "license": c.license,
+                "softwareVersion": c.version,
+                "applicationCategory": c.category,
+                "softwareHelp": crate::site::DOCS_SITE,
+                "discussionUrl": crate::site::FORUM,
+                "funding": { "@type": "Grant", "url": c.funding },
+                "author": { "@id": "https://apich.org/#organization" },
+                "publisher": { "@id": "https://apich.org/#organization" },
+                "isAccessibleForFree": true,
+                "sameAs": same_as
+            });
+            if !c.doi.is_empty() {
+                if let Some(obj) = node.as_object_mut() {
+                    obj.insert("identifier".to_string(), json!(c.doi));
+                }
+            }
+            blocks.push(node.to_string());
+        }
+        Route::Contact => {
             blocks.push(
                 json!({
                     "@context": "https://schema.org",
-                    "@type": "SoftwareSourceCode",
-                    "@id": format!("{}#software", canonical(route)),
-                    "name": p.name(),
-                    "description": c.summary,
-                    "url": canonical(route),
-                    "codeRepository": c.repo,
-                    "programmingLanguage": c.languages,
-                    "runtimePlatform": c.platforms,
-                    "license": c.license,
-                    "softwareVersion": c.version,
-                    "applicationCategory": c.category,
-                    "author": { "@id": "https://apich.org/#organization" },
-                    "publisher": { "@id": "https://apich.org/#organization" },
-                    "isAccessibleForFree": true,
-                    "sameAs": same_as
+                    "@type": "ContactPage",
+                    "@id": "https://apich.org/contact/#contact",
+                    "name": "Contact — Apich Organization",
+                    "url": "https://apich.org/contact/",
+                    "mainEntity": { "@id": "https://apich.org/#organization" }
+                })
+                .to_string(),
+            );
+        }
+        Route::Security => {
+            blocks.push(
+                json!({
+                    "@context": "https://schema.org",
+                    "@type": "WebPage",
+                    "@id": "https://apich.org/security/#policy",
+                    "name": "Security policy and vulnerability disclosure",
+                    "url": "https://apich.org/security/",
+                    "about": "Coordinated vulnerability disclosure, PGP key, and hardening baseline.",
+                    "publisher": { "@id": "https://apich.org/#organization" }
                 })
                 .to_string(),
             );

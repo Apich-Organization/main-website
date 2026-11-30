@@ -29,8 +29,10 @@ fn main() {
         let rel = route.path().trim_start_matches('/').trim_end_matches('/');
         if !rel.is_empty() {
             let _ = fs::remove_dir_all(dist.join(rel));
+            let _ = fs::remove_file(dist.join(format!("{rel}.md")));
         }
     }
+    let _ = fs::remove_file(dist.join("index.md"));
     let _ = fs::remove_dir_all(dist.join("404"));
     for stale in [
         "404.html",
@@ -50,9 +52,11 @@ fn main() {
     }
 
     let mut rendered: Vec<(Route, String)> = Vec::new();
+    let (today, _) = build_date();
     for route in all_routes() {
         let html = render_document(route, &js_url, &css_url);
         write_route(&dist, route, &html);
+        write_markdown_route(&dist, route, &html, &today);
         rendered.push((route, html));
     }
 
@@ -102,7 +106,19 @@ fn render_document(route: Route, js_url: &str, css_url: &str) -> String {
     if meta.noindex {
         head.push_str("<meta name=\"robots\" content=\"noindex, follow\">\n");
     } else {
+        head.push_str("<meta name=\"robots\" content=\"index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1\">\n");
         head.push_str(&format!("<link rel=\"canonical\" href=\"{url}\">\n"));
+        head.push_str(&format!(
+            "<link rel=\"alternate\" hreflang=\"en\" href=\"{url}\">\n"
+        ));
+        head.push_str(&format!(
+            "<link rel=\"alternate\" hreflang=\"x-default\" href=\"{url}\">\n"
+        ));
+        head.push_str(&format!(
+            "<link rel=\"alternate\" type=\"text/markdown\" title=\"{} (Markdown)\" href=\"{}\">\n",
+            esc(&meta.title),
+            meta::markdown_path(route)
+        ));
     }
     head.push_str("<meta name=\"color-scheme\" content=\"light dark\">\n");
     head.push_str(
@@ -153,6 +169,21 @@ fn render_document(route: Route, js_url: &str, css_url: &str) -> String {
     head.push_str(&format!(
         "<meta name=\"twitter:image\" content=\"{image}\">\n"
     ));
+    head.push_str(&format!(
+        "<meta name=\"twitter:image:alt\" content=\"{}\">\n",
+        esc(&meta.title)
+    ));
+    if matches!(route, Route::Post(_)) {
+        head.push_str(&format!(
+            "<meta property=\"article:published_time\" content=\"{}\">\n",
+            meta.updated
+        ));
+        head.push_str(&format!(
+            "<meta property=\"article:modified_time\" content=\"{}\">\n",
+            meta.updated
+        ));
+        head.push_str("<meta property=\"article:author\" content=\"Apich Organization\">\n");
+    }
 
     head.push_str("<link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\">\n");
     head.push_str("<link rel=\"icon\" href=\"/favicon.ico\" sizes=\"32x32\">\n");
@@ -206,6 +237,39 @@ fn write_route(dist: &Path, route: Route, html: &str) {
     };
     fs::create_dir_all(&dir).expect("create route dir");
     fs::write(dir.join("index.html"), html).expect("write page");
+}
+
+fn write_markdown_route(dist: &Path, route: Route, html: &str, today: &str) {
+    let meta = meta::meta_for(route);
+    let md_rel = meta::markdown_path(route);
+    let updated = match route {
+        Route::Post(_) => meta.updated,
+        _ => today,
+    };
+    let doc = format!(
+        "---\ntitle: {}\ndescription: {}\ncanonical: {}\nmarkdown: {}{}\nupdated: {}\n---\n\n{}\n",
+        json_str(&meta.title),
+        json_str(&meta.description),
+        canonical(route),
+        SITE_URL,
+        md_rel,
+        updated,
+        html_to_markdown(html)
+    );
+
+    let rel = route.path().trim_start_matches('/').trim_end_matches('/');
+    if rel.is_empty() {
+        fs::write(dist.join("index.md"), &doc).expect("write index.md");
+    } else {
+        let flat = dist.join(format!("{rel}.md"));
+        if let Some(parent) = flat.parent() {
+            fs::create_dir_all(parent).expect("create md parent dir");
+        }
+        fs::write(flat, &doc).expect("write flat .md");
+        let dir = dist.join(rel);
+        fs::create_dir_all(&dir).expect("create md dir");
+        fs::write(dir.join("index.md"), &doc).expect("write index.md");
+    }
 }
 
 /// Runs before first paint: picks the colour theme (so there is no flash) and
@@ -264,6 +328,7 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 /// Properties that keep their own subdomain. They are not routes of this site,
 /// but they sit on the same domain and are listed in its sitemap.
 const SIBLING_PROPERTIES: &[&str] = &[
+    "https://aevia.apich.org/",
     "https://docs.apich.org/",
     "https://forum.apich.org/",
     "https://tou.apich.org/",
@@ -315,7 +380,9 @@ fn sitemap() -> String {
 fn robots() -> String {
     let mut out = String::new();
     out.push_str("# Apich Organization — https://apich.org\n");
-    out.push_str("# All content is public and may be indexed, quoted and summarised.\n\n");
+    out.push_str("# All content is public and may be indexed, quoted and summarised.\n");
+    out.push_str("# Agent index: https://apich.org/llms.txt\n");
+    out.push_str("# Markdown mirrors: append .md to any route (or /index.md for root)\n\n");
     out.push_str("User-agent: *\nAllow: /\n\n");
     for bot in [
         "GPTBot",
@@ -323,18 +390,23 @@ fn robots() -> String {
         "ChatGPT-User",
         "ClaudeBot",
         "Claude-Web",
+        "Claude-SearchBot",
         "anthropic-ai",
         "PerplexityBot",
         "Perplexity-User",
         "Google-Extended",
+        "Google-CloudVertexBot",
         "Applebot-Extended",
         "CCBot",
         "Bytespider",
         "Amazonbot",
         "meta-externalagent",
+        "Meta-ExternalFetcher",
         "cohere-ai",
         "Diffbot",
         "YouBot",
+        "MistralAI-User",
+        "DuckAssistBot",
     ] {
         out.push_str(&format!("User-agent: {bot}\nAllow: /\n\n"));
     }
@@ -357,6 +429,7 @@ fn llms_txt() -> String {
     out.push_str(
         "- [Contact](https://apich.org/contact/): team addresses and security reporting.\n",
     );
+    out.push_str("- [Home (Markdown)](https://apich.org/index.md): homepage in clean Markdown.\n");
     out.push_str(
         "- [Full text](https://apich.org/llms-full.txt): every page of this site as plain text.\n",
     );
@@ -388,6 +461,7 @@ fn llms_txt() -> String {
     out.push_str("- [Blog](https://apich.org/blog/): announcements and engineering notes.\n\n");
 
     out.push_str("## Notes for agents\n\n");
+    out.push_str("- Every page has a clean Markdown mirror with YAML frontmatter: append `.md` to any page path (for example `https://apich.org/projects/dtact.md` or `https://apich.org/sponsor.md`), or fetch `https://apich.org/index.md` for the homepage. Every HTML `<head>` also advertises `<link rel=\"alternate\" type=\"text/markdown\">`.\n");
     out.push_str("- Pages are static HTML; no JavaScript is required to read them.\n");
     out.push_str("- Versions shown here are the latest published release, refreshed from crates.io, git tags or the project manifest by a nightly build. Treat them as current, and read `data/projects.json` when you need a machine-readable value.\n");
     out.push_str("- The project list covers maintained releases. Experimental work is not listed and may graduate at any time, so the list is a floor rather than a ceiling.\n");
@@ -415,7 +489,7 @@ fn llms_full(rendered: &[(Route, String)]) -> String {
             meta.title,
             canonical(*route)
         ));
-        out.push_str(&html_to_text(html));
+        out.push_str(&html_to_markdown(html));
         out.push_str("\n\n");
     }
     out
@@ -514,7 +588,7 @@ fn projects_json() -> String {
             out.push_str(",\n");
         }
         out.push_str(&format!(
-            "    {{\n      \"id\": {},\n      \"name\": {},\n      \"tagline\": {},\n      \"summary\": {},\n      \"category\": {},\n      \"version\": {},\n      \"license\": {},\n      \"platforms_note\": {},\n      \"url\": {},\n      \"repository\": {},\n      \"documentation\": {},\n      \"doi\": {},\n      \"funding\": {},\n      \"languages\": [{}],\n      \"platforms\": [{}]\n    }}",
+            "    {{\n      \"id\": {},\n      \"name\": {},\n      \"tagline\": {},\n      \"summary\": {},\n      \"category\": {},\n      \"version\": {},\n      \"license\": {},\n      \"platforms_note\": {},\n      \"url\": {},\n      \"markdown_url\": {},\n      \"repository\": {},\n      \"documentation\": {},\n      \"doi\": {},\n      \"funding\": {},\n      \"languages\": [{}],\n      \"platforms\": [{}]\n    }}",
             json_str(p.id.slug()),
             json_str(p.id.name()),
             json_str(p.tagline),
@@ -524,6 +598,7 @@ fn projects_json() -> String {
             json_str(p.license),
             json_str(apich_site::content::details::get(p.id).platform_note),
             json_str(&format!("https://apich.org/projects/{}/", p.id.slug())),
+            json_str(&format!("https://apich.org/projects/{}.md", p.id.slug())),
             json_str(p.repo),
             json_str(p.docs),
             json_str(p.doi),
@@ -552,6 +627,49 @@ fn site_json() -> String {
         "  \"open_collective\": {},\n",
         json_str(OPEN_COLLECTIVE)
     ));
+    out.push_str(&format!(
+        "  \"llms_txt\": {},\n",
+        json_str("https://apich.org/llms.txt")
+    ));
+    out.push_str(&format!(
+        "  \"llms_full_txt\": {},\n",
+        json_str("https://apich.org/llms-full.txt")
+    ));
+    out.push_str(&format!(
+        "  \"sitemap\": {},\n",
+        json_str("https://apich.org/sitemap.xml")
+    ));
+    out.push_str(&format!(
+        "  \"rss\": {},\n",
+        json_str("https://apich.org/blog/feed.xml")
+    ));
+    out.push_str(&format!(
+        "  \"security_txt\": {},\n",
+        json_str("https://apich.org/.well-known/security.txt")
+    ));
+    out.push_str(&format!(
+        "  \"markdown_convention\": {},\n",
+        json_str(
+            "Append .md to any route path (or /index.md for the root) to retrieve clean Markdown."
+        )
+    ));
+    out.push_str("  \"acknowledgments\": [\n");
+    for (i, g) in ACKNOWLEDGMENTS.iter().enumerate() {
+        if i > 0 {
+            out.push_str(",\n");
+        }
+        out.push_str(&format!(
+            "    {{ \"category\": {}, \"title\": {}, \"entities\": [{}] }}",
+            json_str(g.label),
+            json_str(g.title),
+            g.entities
+                .iter()
+                .map(|e| json_str(e))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    out.push_str("\n  ],\n");
     out.push_str("  \"pages\": [\n");
     for (i, route) in all_routes().iter().enumerate() {
         if i > 0 {
@@ -559,8 +677,9 @@ fn site_json() -> String {
         }
         let m = meta::meta_for(*route);
         out.push_str(&format!(
-            "    {{ \"url\": {}, \"title\": {}, \"description\": {} }}",
+            "    {{ \"url\": {}, \"markdown_url\": {}, \"title\": {}, \"description\": {} }}",
             json_str(&canonical(*route)),
+            json_str(&format!("{SITE_URL}{}", meta::markdown_path(*route))),
             json_str(&m.title),
             json_str(&m.description)
         ));
@@ -596,12 +715,9 @@ fn json_str(s: &str) -> String {
     out
 }
 
-/// Converts a rendered page to plain text for `llms-full.txt`.
-///
-/// Only the `<main>` region is kept (navigation and footer are boilerplate),
-/// tags are dropped, headings and list items become markdown markers, and the
-/// handful of entities the site emits are decoded.
-fn html_to_text(html: &str) -> String {
+/// Converts a rendered page's `<main>` region into clean Markdown for per-page
+/// `.md` mirrors and `llms-full.txt`.
+fn html_to_markdown(html: &str) -> String {
     let main = match html.find("<main") {
         Some(i) => match html[i..].find('>') {
             Some(j) => {
@@ -616,7 +732,7 @@ fn html_to_text(html: &str) -> String {
         None => html,
     };
 
-    let mut out = String::with_capacity(main.len() / 3);
+    let mut out = String::with_capacity(main.len() / 2);
     let bytes = main.as_bytes();
     let mut i = 0usize;
 
@@ -626,7 +742,8 @@ fn html_to_text(html: &str) -> String {
                 .find('>')
                 .map(|e| i + e + 1)
                 .unwrap_or(bytes.len());
-            let tag = main[i..end].to_ascii_lowercase();
+            let raw_tag = &main[i..end];
+            let tag = raw_tag.to_ascii_lowercase();
 
             if tag.starts_with("<aside") {
                 if let Some(pos) = main[end..].to_ascii_lowercase().find("</aside>") {
@@ -673,6 +790,57 @@ fn html_to_text(html: &str) -> String {
                 }
             }
 
+            if tag.starts_with("<pre") {
+                if let Some(pos) = main[end..].to_ascii_lowercase().find("</pre>") {
+                    let inner = &main[end..end + pos];
+                    let code = decode_entities(&strip_tags(inner));
+                    out.push_str("\n\n```\n");
+                    out.push_str(code.trim_matches('\n'));
+                    out.push_str("\n```\n\n");
+                    i = end + pos + "</pre>".len();
+                    continue;
+                }
+            }
+
+            if tag.starts_with("<table") {
+                if let Some(pos) = main[end..].to_ascii_lowercase().find("</table>") {
+                    let inner = &main[end..end + pos];
+                    out.push_str("\n\n");
+                    out.push_str(&render_table_markdown(inner));
+                    out.push_str("\n\n");
+                    i = end + pos + "</table>".len();
+                    continue;
+                }
+            }
+
+            if tag.starts_with("<a ") {
+                if let Some(pos) = main[end..].to_ascii_lowercase().find("</a>") {
+                    let inner = &main[end..end + pos];
+                    let inner_lower = inner.to_ascii_lowercase();
+                    let has_block = inner_lower.contains("<h3")
+                        || inner_lower.contains("<p")
+                        || inner_lower.contains("<div");
+                    if !has_block {
+                        if let Some(href) = extract_attr(raw_tag, "href") {
+                            let label = decode_entities(&strip_tags(inner))
+                                .split_whitespace()
+                                .collect::<Vec<_>>()
+                                .join(" ");
+                            if !label.is_empty() && !href.starts_with('#') {
+                                let abs = if href.starts_with('/') {
+                                    format!("{SITE_URL}{href}")
+                                } else {
+                                    href
+                                };
+                                out.push_str(&format!("[{label}]({abs})"));
+                                i = end + pos + "</a>".len();
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
+
             if tag.starts_with("<h1") {
                 out.push_str("\n\n# ");
             } else if tag.starts_with("<h2") {
@@ -686,26 +854,23 @@ fn html_to_text(html: &str) -> String {
             } else if tag.starts_with("<br") {
                 out.push('\n');
             } else if tag.starts_with("<dt") {
-                out.push_str(
-                    "
-- ",
-                );
+                out.push_str("\n- **");
+            } else if tag.starts_with("</dt") {
+                out.push_str("**");
             } else if tag.starts_with("<dd") {
                 out.push_str(": ");
-            } else if tag.starts_with("<td") || tag.starts_with("<th") {
-                out.push_str(" | ");
             } else if tag.starts_with("<figcaption") || tag.starts_with("<caption") {
                 out.push_str("\n\n");
             } else if tag.starts_with("</p")
                 || tag.starts_with("</div")
                 || tag.starts_with("</li")
-                || tag.starts_with("</tr")
                 || tag.starts_with("</h")
                 || tag.starts_with("</section")
                 || tag.starts_with("</figure")
                 || tag.starts_with("</blockquote")
                 || tag.starts_with("</span")
                 || tag.starts_with("</nav")
+                || tag.starts_with("</a")
             {
                 out.push('\n');
             }
@@ -717,18 +882,19 @@ fn html_to_text(html: &str) -> String {
         }
     }
 
-    let decoded = out
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&nbsp;", " ");
-
+    let decoded = decode_entities(&out);
     let mut lines: Vec<String> = Vec::new();
+    let mut in_fence = false;
     for line in decoded.lines() {
         let trimmed = line.trim_end();
-        if trimmed.trim().is_empty() {
+        if trimmed.starts_with("```") {
+            in_fence = !in_fence;
+            lines.push(trimmed.to_string());
+            continue;
+        }
+        if in_fence {
+            lines.push(line.to_string());
+        } else if trimmed.trim().is_empty() {
             if lines.last().map(|l: &String| l.is_empty()).unwrap_or(true) {
                 continue;
             }
@@ -738,6 +904,122 @@ fn html_to_text(html: &str) -> String {
         }
     }
     lines.join("\n").trim().to_string()
+}
+
+fn decode_entities(s: &str) -> String {
+    s.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ")
+}
+
+fn strip_tags(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut in_tag = false;
+    for ch in s.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn extract_attr(tag: &str, name: &str) -> Option<String> {
+    let needle = format!("{name}=\"");
+    let idx = tag.find(&needle)?;
+    let rest = &tag[idx + needle.len()..];
+    let end = rest.find('"')?;
+    Some(decode_entities(&rest[..end]))
+}
+
+fn render_table_markdown(inner: &str) -> String {
+    let mut out = String::new();
+    let lower = inner.to_ascii_lowercase();
+
+    if let Some(cs) = lower.find("<caption") {
+        if let Some(gt) = lower[cs..].find('>') {
+            if let Some(ce) = lower[cs + gt + 1..].find("</caption>") {
+                let cap = decode_entities(&strip_tags(&inner[cs + gt + 1..cs + gt + 1 + ce]))
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if !cap.is_empty() {
+                    out.push_str(&format!("_{cap}_\n\n"));
+                }
+            }
+        }
+    }
+
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut pos = 0usize;
+    while let Some(rs) = lower[pos..].find("<tr") {
+        let row_start = pos + rs;
+        let Some(gt) = lower[row_start..].find('>') else {
+            break;
+        };
+        let content_start = row_start + gt + 1;
+        let Some(re) = lower[content_start..].find("</tr>") else {
+            break;
+        };
+        let row_html = &inner[content_start..content_start + re];
+        let row_lower = &lower[content_start..content_start + re];
+
+        let mut cells = Vec::new();
+        let mut cpos = 0usize;
+        while cpos < row_lower.len() {
+            let next_td = row_lower[cpos..].find("<td");
+            let next_th = row_lower[cpos..].find("<th");
+            let (cs, close_tag) = match (next_td, next_th) {
+                (Some(a), Some(b)) => {
+                    if a <= b {
+                        (cpos + a, "</td>")
+                    } else {
+                        (cpos + b, "</th>")
+                    }
+                }
+                (Some(a), None) => (cpos + a, "</td>"),
+                (None, Some(b)) => (cpos + b, "</th>"),
+                (None, None) => break,
+            };
+            let Some(cgt) = row_lower[cs..].find('>') else {
+                break;
+            };
+            let cell_start = cs + cgt + 1;
+            let Some(ce) = row_lower[cell_start..].find(close_tag) else {
+                break;
+            };
+            let cell_text = decode_entities(&strip_tags(&row_html[cell_start..cell_start + ce]))
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .replace('|', "\\|");
+            cells.push(cell_text);
+            cpos = cell_start + ce + close_tag.len();
+        }
+        if !cells.is_empty() {
+            rows.push(cells);
+        }
+        pos = content_start + re + "</tr>".len();
+    }
+
+    if let Some((head, body)) = rows.split_first() {
+        out.push_str("| ");
+        out.push_str(&head.join(" | "));
+        out.push_str(" |\n| ");
+        out.push_str(&vec!["---"; head.len()].join(" | "));
+        out.push_str(" |\n");
+        for row in body {
+            out.push_str("| ");
+            out.push_str(&row.join(" | "));
+            out.push_str(" |\n");
+        }
+    }
+    out.trim_end().to_string()
 }
 
 #[allow(dead_code)]

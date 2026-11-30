@@ -25,6 +25,7 @@ REQUIRED_ROOT = [
     "sitemap.xml",
     "llms.txt",
     "llms-full.txt",
+    "index.md",
     "CNAME",
     "404.html",
     "site.webmanifest",
@@ -42,12 +43,16 @@ REQUIRED_ROOT = [
 
 META_REQUIRED = [
     'name="description"',
+    'name="robots" content="index, follow',
     'rel="canonical"',
+    'rel="alternate" hreflang="en"',
+    'rel="alternate" type="text/markdown"',
     'property="og:title"',
     'property="og:description"',
     'property="og:image"',
     'property="og:url"',
     'name="twitter:card"',
+    'name="twitter:image:alt"',
     'name="viewport"',
 ]
 
@@ -158,6 +163,20 @@ def main() -> int:
             except json.JSONDecodeError as exc:
                 errors.append(f"{rel}: invalid JSON ({exc})")
 
+    # Verify data/site.json pages include valid markdown_url mirrors.
+    site_json_path = os.path.join(root, "data/site.json")
+    if os.path.isfile(site_json_path):
+        with open(site_json_path, encoding="utf-8") as fh:
+            site_data = json.load(fh)
+        for p in site_data.get("pages", []):
+            md_url = p.get("markdown_url", "")
+            if not md_url.startswith("https://apich.org/"):
+                errors.append(f"data/site.json: page {p.get('url')} missing valid markdown_url")
+                continue
+            md_rel = urlparse(md_url).path.lstrip("/")
+            if not os.path.isfile(os.path.join(root, md_rel)):
+                errors.append(f"data/site.json: missing markdown file {md_rel}")
+
     # llms.txt is a link list for agents; a dead entry there is worse than none.
     llms_path = os.path.join(root, "llms.txt")
     if os.path.isfile(llms_path):
@@ -239,6 +258,25 @@ def main() -> int:
                 local = os.path.join(local, "index.html")
             if not os.path.exists(local):
                 errors.append(f"{rel}: broken internal link {href}")
+
+        # Verify per-page Markdown mirror(s) exist and have YAML frontmatter.
+        page_dir = os.path.dirname(os.path.relpath(page_path, root)).replace("\\", "/")
+        md_candidates = (
+            [os.path.join(root, "index.md")]
+            if page_dir in ("", ".")
+            else [
+                os.path.join(root, f"{page_dir}.md"),
+                os.path.join(root, page_dir, "index.md"),
+            ]
+        )
+        for md_path in md_candidates:
+            if not os.path.isfile(md_path):
+                errors.append(f"{rel}: missing markdown mirror {os.path.relpath(md_path, root)}")
+            else:
+                with open(md_path, encoding="utf-8") as fh:
+                    md_text = fh.read()
+                if not md_text.startswith("---\n") or "canonical:" not in md_text:
+                    errors.append(f"{os.path.relpath(md_path, root)}: missing YAML frontmatter")
 
     # Sitemap must list every generated page.
     sitemap_path = os.path.join(root, "sitemap.xml")
