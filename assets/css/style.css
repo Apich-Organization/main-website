@@ -2220,6 +2220,20 @@ hr {
   border-radius: var(--radius);
   border: 1px solid var(--border);
 }
+.prose pre {
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  border: 1px solid var(--code-border);
+  overflow-x: auto;
+  line-height: 1.6;
+  color: var(--text);
+}
+.prose pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.84rem;
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Project page

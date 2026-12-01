@@ -122,6 +122,7 @@ impl Route {
             Route::Security => "/security/",
             Route::Blog => "/blog/",
             Route::Post(slug) => match slug {
+                "releasing-rssn-0-3-and-aevia-0-1" => "/blog/releasing-rssn-0-3-and-aevia-0-1/",
                 "sponsorships-moving-to-open-collective" => {
                     "/blog/sponsorships-moving-to-open-collective/"
                 }
@@ -159,6 +160,9 @@ impl Route {
             ("contact", _) => Route::Contact,
             ("blog", None) => Route::Blog,
             ("blog", Some(slug)) => match slug {
+                "releasing-rssn-0-3-and-aevia-0-1" => {
+                    Route::Post("releasing-rssn-0-3-and-aevia-0-1")
+                }
                 "sponsorships-moving-to-open-collective" => {
                     Route::Post("sponsorships-moving-to-open-collective")
                 }
@@ -199,6 +203,7 @@ pub fn all_routes() -> Vec<Route> {
         Route::Research,
         Route::Security,
         Route::Blog,
+        Route::Post("releasing-rssn-0-3-and-aevia-0-1"),
         Route::Post("hello-apich"),
         Route::Post("sponsorships-moving-to-open-collective"),
         Route::Sponsor,

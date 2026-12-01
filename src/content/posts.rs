@@ -18,7 +18,257 @@ pub struct Post {
     pub body: &'static str,
 }
 
-pub static ALL: &[Post] = &[SPONSORSHIPS, HELLO];
+pub static ALL: &[Post] = &[RSSN_AEVIA_RELEASE, SPONSORSHIPS, HELLO];
+
+static RSSN_AEVIA_RELEASE: Post = Post {
+    slug: "releasing-rssn-0-3-and-aevia-0-1",
+    title: "Releasing RSSN v0.3.0 and Aevia v0.1.0",
+    summary: "RSSN v0.3.0 and Aevia v0.1.0 are out with an e-graph rewrite engine, portable JIT/device backends, Python/Julia/R/C++ bindings, and updates on bincode-next, dtact, and cargo-slide.",
+    date: "1 December 2026",
+    rfc822: "Tue, 01 Dec 2026 09:00:00 +0000",
+    iso: "2026-12-01",
+    reading_time: "7 min read",
+    tag: "Release",
+    body: r#"
+<p>Christmas is coming and 2026 is winding down. We're finally releasing RSSN v0.3.0 and Aevia v0.1.0, which we promised back in February to ship before May. The architecture shift turned out to be harder than we expected, and coordinating with upstream projects and other communities took time too — but anyway, here we are in December.</p>
+
+<p>For those who haven't come across them before: <a href="/projects/rssn/">RSSN</a> is a symbolic and numerical computing engine, and <a href="/projects/aevia/">Aevia</a> is a functional language for scientific computing built on top of it. Both are written in Rust, and this release of RSSN also ships Python, C++, Julia, and R bindings.</p>
+
+<p>This post is more of a starting point for conversation than a deep dive, though deeper discussions are very welcome. As for benchmarks: some of the discussions around our earlier results got pretty unpleasant, so we're leaving our own comparisons out this time and would rather leave benchmarking to independent third parties going forward.</p>
+
+<h2>What's new in RSSN</h2>
+
+<p>RSSN v0.1 and v0.2 used a central enum for symbolic expressions, with numerics kept separate. That's a fairly standard approach, and a solid one. After several months of discussion, though, we decided to take a somewhat more academic direction in v0.3.0.</p>
+
+<p>Symbolic operations are now rewritten into equivalent terms on an e-graph, and a computation can target either a symbolic or a numeric result. For numeric results, the engine can also fall back to approximations provided by kernels when needed. Those may carry an error estimate or an interval ball, depending on the guarantees of the underlying algorithm.</p>
+
+<p>The JIT in v0.2.0 was one of the parts we were least happy with, so we redesigned the execution backend to make it portable while still using Cranelift for JIT compilation. The hardware abstraction layer has two parts: <code>backend::Backend</code> compiles terms into callable functions (optionally through a tape IR), while <code>backend::device::Device</code> manages buffers and compiles and launches kernels. <code>DeviceBackend</code> connects the two.</p>
+
+<p>We also spent time tightening the boundaries between the engine and its bindings. RSSN now has Python, C++, Julia, and R bindings (some requested by other communities), and also powers Aevia. Keeping wrappers and their documentation consistent across all of them isn't the most glamorous problem, but it does take careful design. The bindings share a C ABI, and a kernel manifest describes operators, signatures, and capabilities. Persistent <code>OpKey</code>s identify overloads across builds as long as their rule set, name, and signature stay the same.</p>
+
+<p>OK, this is a post rather than a full architecture doc. For the full picture, see <a href="https://aevia.apich.org/architecture" target="_blank" rel="noopener noreferrer">Aevia's architecture documentation</a> and the <a href="https://docs.apich.org/projects/rssn" target="_blank" rel="noopener noreferrer">RSSN docs</a>. (PS: I think the architecture doc is still a bit too dense, so maybe I'll write a personal blog post about it later.)</p>
+
+<h2>RSSN examples</h2>
+
+<p>RSSN v0.3.0 is a major breaking release, so here are a few examples of the new APIs across languages.</p>
+
+<h3>Rust</h3>
+
+<pre><code>use rssn::api::*;
+
+fn main() -&gt; Result&lt;(), ComputeError&gt; {
+    let s = Session::new();
+    let x = s.sym("x");
+    let request = diff(sin(x) * cos(x), x);
+
+    let formula = s.compute(request, &amp;Config::new())?;
+    assert_eq!(formula.term.to_string(), "cos(2*x)");
+
+    let at_zero = Config::new().numeric(1e-12).bind("x", 0.0);
+    assert_eq!(s.compute(request, &amp;at_zero)?.value, Some(1.0));
+    Ok(())
+}</code></pre>
+
+<h3>Python</h3>
+
+<p>This is the first release of the Python bindings, and we're not sure how natural the API will feel to Python users yet. We'd especially appreciate feedback here, since we're not primarily Python developers and may have brought some Rust habits along with us.</p>
+
+<p>RSSN is on PyPI, so you can install it with:</p>
+
+<pre><code>pip install rssn</code></pre>
+
+<p>For symbolic computations:</p>
+
+<pre><code>import rssn
+
+s = rssn.Session()
+x = s.sym("x")
+
+t = rssn.diff(rssn.sin(x) * rssn.cos(x), x)   # a request, not a result
+str(t)                                        # 'diff(cos(x)*sin(x), x)'
+s.compute(t).text                             # 'cos(2*x)'
+
+s.compute(rssn.integral(x**2, x)).text        # '1/3*x^3'
+s.compute("defint(x^2, x, 0, 1)").text        # '1/3'
+s.compute("taylor(sin(x), x, 0, 5)").text     # 'x - 1/6*x^3 + 1/120*x^5'
+s.compute("limit(sin(x)/x, x, 0)").text       # '1'
+s.compute("sum(1/(k*(k+1)), k, 1, n)").text   # '1 - 1/(n + 1)'
+s.simplify("(x^2 - 1)/(x - 1)").text          # 'x + 1'</code></pre>
+
+<p>And for a numeric result, continuing with the same session and <code>x</code>:</p>
+
+<pre><code>cfg = rssn.Config().numeric(1e-12).bind("x", 0.5)
+answer = s.compute(rssn.diff(rssn.sin(x), x), cfg)
+answer.value          # 0.877582561890373
+answer.error          # the estimated absolute error
+
+s.eval("sin(x) + 1", {"x": 0.0})     # evaluation without running any rule</code></pre>
+
+<p>In particular, we'd love to hear your thoughts on the request/compute distinction, the result objects, and the mix of Python expressions and string input. Does this feel reasonable, or does it make you want to reach for a different API?</p>
+
+<h3>Julia</h3>
+
+<p>This is also the first release of the Julia bindings, and we'd appreciate feedback on the API for the same reason — we're not primarily Julia developers and may have carried over some Rust habits.</p>
+
+<p>We know Julia and SciML already have <a href="https://symbolics.juliasymbolics.org/" target="_blank" rel="noopener noreferrer">Symbolics.jl</a>, among other symbolic tools. Our understanding is that Symbolics.jl focuses heavily on symbolic work tied to numerical computing, while RSSN also targets more general computer algebra. We may be missing nuances here, though, and we'd be interested to hear how people in the Julia community see the relationship.</p>
+
+<p>We've applied to add RSSN to the Julia General registry, but it hasn't been approved yet. For now, download the archives from the <a href="https://github.com/Apich-Organization/rssn/releases/tag/v0.3.0" target="_blank" rel="noopener noreferrer">GitHub release</a>. From a directory where <code>bindings/julia</code> points to the unpacked Julia bindings, you can instantiate their environment and set the library path:</p>
+
+<pre><code>julia --project=bindings/julia -e 'using Pkg; Pkg.instantiate()'
+export RSSN_LIB=/path/to/library-directory  # a full shared-library path also works</code></pre>
+
+<p>To use the bindings from another Julia environment, you can develop the local package into it instead:</p>
+
+<pre><code>using Pkg
+Pkg.develop(path = "bindings/julia")
+using RSSN</code></pre>
+
+<p>For symbolic computations, assuming <code>session</code> is an RSSN session:</p>
+
+<pre><code>x = sym(session, "x")
+
+t = diff(sin(x) * cos(x), x)      # a request, not a result
+text(t)                           # "diff(cos(x)*sin(x), x)"
+compute(t).text                   # "cos(2*x)"
+
+compute(integral(x^2, x)).text                       # "1/3*x^3"
+compute(parse_term(session, "defint(x^2, x, 0, 1)")).text
+compute(parse_term(session, "taylor(sin(x), x, 0, 5)")).text
+compute(parse_term(session, "limit(sin(x)/x, x, 0)")).text
+simplify(session, "(x^2 - 1)/(x - 1)").text          # "x + 1"</code></pre>
+
+<p>And for a numeric result:</p>
+
+<pre><code>cfg = bind!(numeric!(Config(), 1e-12), "x", 0.5)
+answer = compute(diff(sin(x), x), cfg)
+answer.value          # 0.877582561890373
+answer.error          # the estimated absolute error
+
+eval_term(parse_term(session, "sin(x) + 1"), Dict("x" =&gt; 0.0))   # 1.0</code></pre>
+
+<p><code>compute_all</code> runs several requests in parallel inside the library:</p>
+
+<pre><code>answers = compute_all(session, ["diff(x^3, x)", "integral(x^2, x)", "gcd(4, 6)"])
+compute_all(session, ["1 + 1", "diff(x^2, x)"], config = cfg, errors = :collect)</code></pre>
+
+<p>As with Python, we'd love to hear your thoughts on the request/compute distinction, the result objects, and the mix of Julia expressions and string input. Do the naming and mutating functions (<code>numeric!</code>, <code>bind!</code>) feel idiomatic for a Julia package? And if the installation process or parallel API feels awkward, we'd like to hear about that too.</p>
+
+<h2>Aevia</h2>
+
+<p><a href="/projects/aevia/">Aevia</a> is a different kind of project: it's a functional language for scientific computing. It's written in Rust, with RSSN providing the symbolic and numerical engine, but its design is much more of a programming-language effort. We won't go into the full architecture here to keep this post from getting too long.</p>
+
+<p>Here is a small example, though:</p>
+
+<pre><code>fn energy(x: Real[Length]): Real[Energy] = (2 N/m) * x^2 / 2
+
+test "restoring force at three metres" =
+    let gradient = diff(energy)
+    approx(-gradient(3 m)) == Ok(-6.0 N)</code></pre>
+
+<p>One of the core ideas is that physical dimensions live in the type system, which we think is especially useful in engineering and physics.</p>
+
+<p>You can install Aevia with:</p>
+
+<pre><code>curl -fsSL 'https://aevia.apich.org/install.sh' | sh</code></pre>
+
+<p>or on Windows (PowerShell):</p>
+
+<pre><code>&amp; ([scriptblock]::Create((irm 'https://aevia.apich.org/install.ps1')))</code></pre>
+
+<h2>Quality and engineering</h2>
+
+<p>It's been 15 months since RSSN started. Looking back, we have to admit that at the beginning we didn't have the engineering experience to build a project of this scope properly, and the code — as well as our communication with the community — was pretty messy. We've grown a lot since then.</p>
+
+<p>RSSN and Aevia are still in their early stages, though, and there are certainly more bugs to find despite our testing matrix. Bug reports and contributions are very welcome.</p>
+
+<p>We use Bazel as our build system, and the CI is fairly heavy because it covers 10 platforms. We're also working on smoothing out the contributor experience, so feedback on that is welcome too.</p>
+
+<p>Finally, thanks to all the contributors (including <code>@jolars</code>, <code>@cn-starlabs</code>, <code>@RheaCherry</code>, and many others) and community members who have contributed code or ideas, and to all the sponsors who have backed us throughout development. Detailed lists can be found on our <a href="/sponsor/#acknowledgments">sponsorship and acknowledgments page</a>.</p>
+
+<h2>Other project updates</h2>
+
+<p><a href="/projects/bincode/">bincode-next</a> v3.2.0 is out, with several security and performance fixes. <a href="/projects/dtact/">dtact</a> v0.3.1 is also out, with fixes to its formal verification model.</p>
+
+<p>We also released <a href="/projects/cargo-slide/">cargo-slide</a>, a presentation tool based on Typst. You can write your slides in Typst and package them into a standalone binary, a compressed <code>.slide</code> archive, or a static WASM bundle.</p>
+
+<p>Here's an example deck:</p>
+
+<pre><code>#import "theme.typ": *
+
+#show: slide-theme.with(aspect-ratio: "16-9", theme: "dark")
+
+#title-slide(
+  title: "Building Modern Slides with Rust &amp; Typst",
+  subtitle: "Native Binary • LZMA2 Standalone Packages • Zero-JS Leptos CSR • Advanced Brushes",
+  author: "Cargo Slide Team",
+  date: "2026",
+)
+#audio("assets/ambient.wav", autoplay: true, loop: true, volume: 0.5)
+
+#slide(title: "Architecture: Typst Functional Markup to Native Engine", transition: "slide-left")[
+  #align(center)[#image("assets/architecture.svg", height: 4.4cm)]
+
+  #v(0.2cm)
+  #grid(
+    columns: (1fr, 1fr, 1fr),
+    gutter: 0.8cm,
+    callout(title: "Typst Functional Markup", stroke-color: slide-colors.accent)[
+      Incremental compilation and vectorized SVG rendering, without a browser.
+    ],
+    callout(title: "Rust Core Blitter", stroke-color: slide-colors.accent-orange)[
+      A tiny-skia 32-bit ARGB software blitter, with no GPU driver dependency and a locked 60 FPS swapchain on all platforms.
+    ],
+    callout(title: "Multi-Threaded Audio DSP", stroke-color: slide-colors.accent-cyan)[
+      A Rodio audio mixing thread with volume fades, loop playback, and a floating volume HUD.
+    ]
+  )
+]
+
+#slide(title: "In-Slide Component Animations &amp; Fragment Builds", transition: "iris")[
+  Press *Space* / *Left-Click* to reveal each component sequentially (or *Backspace* / *Right-Click* to step back):
+
+  #v(0.25cm)
+  #step(1, effect: "fade-in")[
+    #callout(title: "Step 1: Compiler Pipeline (#step(1, effect: 'fade-in'))", stroke-color: slide-colors.accent)[
+      Typst source compiles into a vectorized SVG DOM. Hotspots, internal jumps, media queries, and component fragments are indexed automatically.
+    ]
+  ]
+
+  #v(0.25cm)
+  #step(2, effect: "slide-up")[
+    #callout(title: "Step 2: Directional Slide-Up (#step(2, effect: 'slide-up'))", stroke-color: slide-colors.accent-cyan)[
+      Cubic interpolation moves the component into place while fading it in.
+    ]
+  ]
+
+  #v(0.25cm)
+  #step(3, effect: "glitch")[
+    #callout(title: "Step 3: Cyberpunk RGB Glitch (#step(3, effect: 'glitch'))", stroke-color: slide-colors.accent-purple)[
+      Scanline jitter and RGB channel separation for a glitch effect, with no overhead.
+    ]
+  ]
+]</code></pre>
+
+<p>You can install the main CLI crate with:</p>
+
+<pre><code>cargo install cargo-slide</code></pre>
+
+<p>There is also a WYSIWYG editor, which you can install with:</p>
+
+<pre><code>cargo install slide-editor</code></pre>
+
+<p>Though the editor is much less well tested than the core crate, and we're still working on improving the experience. Feedback is welcome.</p>
+
+<h2>Links</h2>
+
+<ul>
+  <li><a href="/projects/rssn/">RSSN homepage</a> · <a href="https://github.com/Apich-Organization/rssn/" target="_blank" rel="noopener noreferrer">RSSN repo</a></li>
+  <li><a href="https://aevia.apich.org/" target="_blank" rel="noopener noreferrer">Aevia homepage</a> · <a href="https://github.com/Apich-Organization/aevia" target="_blank" rel="noopener noreferrer">Aevia repo</a></li>
+  <li><a href="https://docs.apich.org/" target="_blank" rel="noopener noreferrer">Documentation hub</a> · <a href="https://forum.apich.org/" target="_blank" rel="noopener noreferrer">Community forum</a></li>
+  <li><a href="https://discord.gg/D5e2czMTT9" target="_blank" rel="noopener noreferrer">Discord</a> · <a href="https://apich.zulipchat.com/" target="_blank" rel="noopener noreferrer">Zulip</a></li>
+</ul>
+"#,
+};
 
 static SPONSORSHIPS: Post = Post {
     slug: "sponsorships-moving-to-open-collective",
