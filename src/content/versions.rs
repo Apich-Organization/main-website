@@ -7,11 +7,11 @@
 //! reads from here, so a release only needs one edit.
 
 /// Date this file last changed, ISO 8601.
-pub const UPDATED: &str = "2026-11-20";
+pub const UPDATED: &str = "2026-12-10";
 
 pub const DTACT: &str = "0.3.1";
 pub const ENSIA: &str = "0.2.0";
-pub const BINCODE: &str = "3.2.0";
+pub const BINCODE: &str = "3.2.1";
 pub const RSSN: &str = "3.0";
 pub const CARGO_SLIDE: &str = "0.7.0";
 pub const VIRTUE: &str = "0.1.3";
