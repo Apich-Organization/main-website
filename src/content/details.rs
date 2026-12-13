@@ -86,7 +86,7 @@ static DTACT: ProjectDetail = ProjectDetail {
         ),
         (
             "Per-architecture switchers",
-            "Assembly context switches for x86_64, AArch64 and RISC-V, with variants that skip floating-point state or switch across threads — you pay for the state you need.",
+            "Assembly context switches for x86_64, AArch64 (with unified BTI/PAC), RISC-V and LoongArch, with variants that skip floating-point state or switch across threads.",
         ),
         (
             "Stack safety levels",
@@ -100,7 +100,7 @@ static DTACT: ProjectDetail = ProjectDetail {
         ),
         (
             "src/context_switch.rs",
-            "Hand-written assembly context switchers for x86_64, AArch64, and RISC-V (float/no-float, same-thread/cross-thread).",
+            "Hand-written assembly context switchers for x86_64, AArch64 (with BTI/PAC), RISC-V, and LoongArch (float/no-float, same-thread/cross-thread).",
         ),
         (
             "src/memory_management.rs",
@@ -161,7 +161,7 @@ static DTACT: ProjectDetail = ProjectDetail {
         ("OpenSSF Best Practices", "project 12962", "https://www.bestpractices.dev/projects/12962"),
         ("C header", "dtact.h", "https://github.com/Apich-Organization/dtact/blob/main/dtact.h"),
     ],
-    platform_note: "x86_64 · AArch64 · RISC-V",
+    platform_note: "x86_64 · AArch64 · RISC-V · LoongArch",
     art_note: "stackful · mesh-scheduled",
 };
 
@@ -378,10 +378,10 @@ static BINCODE: ProjectDetail = ProjectDetail {
 
 static RSSN: ProjectDetail = ProjectDetail {
     intro: &[
-        "rssn is a scientific computing library for Rust built around one idea: every symbolic operation is an identity transformation. Differentiating, integrating, solving and simplifying are all requests — diff(f, x), solve(eq, x) — rewritten by rule sets on a hash-consed e-graph DAG until an equal closed form, or a numeric witness, is extracted.",
-        "That engine carries the rest of the crate. Calculus, algebra, differential equations, analysis and physics rule sets all lower to the same representation, and every scalar term carries an inferred dimension with exact rational or symbolic exponents, so an answer reports its units as well as its value.",
-        "The same closed forms can then be compiled: to an SSA tape with reverse gradients and interval enclosures, or through Cranelift to machine code (jit), or across rows on a CPU pool or a wgpu device (with f32 and double-single f64 emulation). Arbitrary-precision interval arithmetic in kernels::mp scales up to ~9,800 decimal digits.",
-        "For scientific workflows and embedding, rssn includes round-trippable text, LaTeX, Typst, .npy, DataFrame, Parquet, HDF5, and NetCDF I/O, a deterministic Kernel Manifest with dynamic plugin loading (plugin-cdylib), C/C++ headers (rssn.h, rssn.hpp), and bindings for Python, Julia, and R.",
+        "rssn is a scientific computing library for Rust built around one idea: every symbolic operation is an identity transformation. Differentiating, integrating, solving and simplifying are all requests — diff(f, x), solve(eq, x) — rewritten by rule sets on a slotted e-graph DAG until an equal closed form, or a numeric witness, is extracted.",
+        "A shared judgment checker connects the slotted e-graph, proposition graph, and proof DAG: sessions verify scoped theorems, polynomial signs, sum-of-squares certificates, and Fubini/Tonelli integral interchange, while every scalar term carries an inferred dimension with exact rational or symbolic exponents.",
+        "Closed forms compile to an SSA tape with reverse gradients and interval enclosures, to Cranelift machine code (jit), or across rows on portable SIMD CPU kernels (x86_64 AVX2/AVX-512, AArch64 NEON, and runtime-dispatched RISC-V V) and wgpu devices (f32 and double-single f64). Arbitrary-precision interval arithmetic in kernels::mp scales up to ~9,800 decimal digits.",
+        "For scientific workflows and embedding, rssn ships a 6,373-operator deterministic Kernel Manifest, round-trippable text/LaTeX/Typst/.npy/Parquet/HDF5/NetCDF I/O, dynamic plugins (plugin-cdylib), C/C++ headers (rssn.h, rssn.hpp), and bindings for Python (PyPI), Julia (Artifacts), and R.",
     ],
     mechanisms: &[
         (
@@ -448,16 +448,16 @@ static RSSN: ProjectDetail = ProjectDetail {
     }),
     table: Some(DataTable {
         title: "Coverage at a glance",
-        note: "from docs/MATH_COVERAGE.md",
+        note: "from docs/NUMERICS.md & docs/SYMBOLIC_REASONING.md",
         caption: "A summary of the domains the rule sets and kernels cover. The full operator list, including boundary behaviour, is in the documentation.",
         headers: ["Domain", "Representative capability", "Notes"],
         rows: &[
-            ("Calculus", "derivatives, definite and improper integrals, limits, series", "Hermite reduction for algebraic integrands"),
-            ("Algebra", "factorisation, Gröbner bases, CAD quantifier elimination", "Buchberger, F4 and F5"),
+            ("Calculus", "derivatives, Risch–Trager–Bronstein integration, limits, series", "Hermite reduction + moving endpoints"),
+            ("Algebra", "factorisation, Gröbner bases (F4/F5), CAD quantifier elimination", "direct F4 stats + sparse FGLM"),
             ("Differential equations", "ODE classification and solution, PDE on boxes and shells", "Dirichlet, Neumann, Robin, periodic"),
-            ("Numerics", "quadrature, stiff ODE solvers, Krylov, FFT, statistics", "Dormand–Prince, Radau IIA, BDF"),
-            ("Physics", "classical, EM, relativity, QM, QFT, solid state", "plus FDM, FEM, FVM, BEM, CFD, MD, SPH"),
-            ("Output", "text, LaTeX, Typst, Unicode, plots, .npy", "round-trippable"),
+            ("Numerics", "hp-adaptive quadrature, homotopy tubes, TT-cross, Krylov recycling", "NEON + RVV + AVX2/AVX-512 kernels"),
+            ("Reasoning", "ProofContext, scoped theorems, polynomial signs, SOS certificates", "Fubini/Tonelli interchange checks"),
+            ("Output", "text, LaTeX, Typst, Unicode, plots, .npy, Parquet, HDF5, NetCDF", "round-trippable"),
         ],
     }),
     figures: &[],
@@ -467,10 +467,12 @@ static RSSN: ProjectDetail = ProjectDetail {
     install_note: "A C and C++ interface is generated with cbindgen (rssn.h, rssn.hpp) and built with scripts/build_ffi.sh. GPU execution is available behind the gpu-wgpu feature.",
     links: &[
         ("crates.io", "rssn", "https://crates.io/crates/rssn"),
+        ("PyPI", "pip install rssn", "https://pypi.org/project/rssn/"),
         ("docs.rs", "API reference", "https://docs.rs/rssn"),
-        ("Architecture", "ARCHITECTURE.md", "https://github.com/Apich-Organization/rssn/blob/v0.3/ARCHITECTURE.md"),
-        ("Math coverage", "operator list", "https://github.com/Apich-Organization/rssn/blob/v0.3/docs/MATH_COVERAGE.md"),
-        ("Backends", "execution model", "https://github.com/Apich-Organization/rssn/blob/v0.3/docs/BACKENDS.md"),
+        ("Architecture", "ARCHITECTURE.md", "https://github.com/Apich-Organization/rssn/blob/main/ARCHITECTURE.md"),
+        ("Numerical coverage", "NUMERICS.md", "https://github.com/Apich-Organization/rssn/blob/main/docs/NUMERICS.md"),
+        ("Symbolic reasoning", "SYMBOLIC_REASONING.md", "https://github.com/Apich-Organization/rssn/blob/main/docs/SYMBOLIC_REASONING.md"),
+        ("Backends", "execution model", "https://github.com/Apich-Organization/rssn/blob/main/docs/BACKENDS.md"),
         ("DOI", "10.6084/m9.figshare.31044715", "https://doi.org/10.6084/m9.figshare.31044715"),
         ("This Week in Rust", "issue 653", "https://this-week-in-rust.org/blog/2026/05/27/this-week-in-rust-653/"),
     ],
@@ -662,7 +664,7 @@ static VIRTUE: ProjectDetail = ProjectDetail {
 
 static AEVIA: ProjectDetail = ProjectDetail {
     intro: &[
-        "Aevia is a functional language for scientific computing whose type system knows about physical dimensions. An expression such as 3 m + 2 s is rejected before the program runs, because metres and seconds do not add — and the compiler reports the mismatch at the point of the mistake.",
+        "Aevia is a functional language for scientific computing whose type system knows about physical dimensions. An expression such as 3 m + 2 s is rejected before the program runs, because metres and seconds do not add — and the compiler reports the mismatch at the point of the mistake. The standard prelude pairs persistent Map<k, v> and Set<a> with units, affine points, and scoped assuming/@theorem/@contract verification.",
         "The language is implemented across two Cargo workspaces plus the sibling RSSN repository: a 15-crate Language Workspace (lexer, parser, dimension unifier, Core IR, 41 standard library modules, formatter, linter, doc builder, LSP, and DAP debugger) and a 6-crate Platform Workspace (aevia-pkg, PostgreSQL registry server, and Leptos SSR web frontend) that never links the numerical engine.",
         "Checked modules cache interfaces on disk in the .aevi v4 format using bincode-next 3.2 and an FNV-1a checksum. Execution lowers typed ASTs to Administrative Normal Form (ANF) Core IR with explicit closure conversion and trampolined tail calls, compiling hot pure scalar functions to Cranelift machine code (@jit), offloading dense Float maps to wgpu, and scaling across Rayon worker replicas.",
         "The toolchain ships as aevia, aevia-lsp, and aevia-pkg, with an installer that verifies a SHA-256 checksum and the GitHub release attestation before placing binaries on PATH. The interactive book, standard-library reference, and language specification live alongside the registry at aevia.apich.org.",
@@ -749,7 +751,7 @@ static AEVIA: ProjectDetail = ProjectDetail {
         ("aevia.apich.org", "platform + docs", "https://aevia.apich.org/"),
         ("The Aevia Book", "interactive edition", "https://aevia.apich.org/book?lang=en"),
         ("Standard library", "reference", "https://aevia.apich.org/stdlib?lang=en"),
-        ("Language specification", "single page", "https://github.com/Apich-Organization/aevia/blob/v0.1/Aevia-Language-Specification.en.html"),
+        ("Language specification", "single page", "https://github.com/Apich-Organization/aevia/blob/main/Aevia-Language-Specification.en.html"),
         ("Repository", "source + examples", "https://github.com/Apich-Organization/aevia"),
         ("llms.txt", "for text clients", "https://aevia.apich.org/llms.txt"),
     ],

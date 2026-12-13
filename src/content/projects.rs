@@ -78,12 +78,12 @@ static DTACT: ProjectContent = ProjectContent {
     funding: "https://opencollective.com/apich-organization/projects/dtact",
     funding_from: "$5",
     languages: &["Rust", "C", "C++"],
-    platforms: &["x86_64", "AArch64", "RISC-V", "Linux", "macOS", "Windows"],
+    platforms: &["x86_64", "AArch64", "RISC-V", "LoongArch", "Linux", "macOS", "Windows"],
     stats: &[
         ("0.19 µs", "Per task at N=1,000", "spawn + join"),
         ("5.4×", "Cheaper than Tokio", "same benchmark"),
         ("7", "Spawn-time knobs", "priority · affinity · kind"),
-        ("3", "Architectures", "x86_64 · AArch64 · RISC-V"),
+        ("4", "Architectures", "x86_64 · AArch64 · RISC-V · LoongArch"),
     ],
     features: &[
         Feature {
@@ -104,7 +104,7 @@ static DTACT: ProjectContent = ProjectContent {
         Feature {
             icon: "cpu",
             title: "Assembly context switchers",
-            body: "Hand-written switchers per architecture, with floating-point and cross-thread variants, so the cost of a switch matches the workload.",
+            body: "Hand-written switchers for x86_64, AArch64 (with unified BTI/PAC), RISC-V, and LoongArch, with floating-point and cross-thread variants.",
         },
         Feature {
             icon: "zap",
@@ -242,19 +242,19 @@ static RSSN: ProjectContent = ProjectContent {
     crate_url: "https://crates.io/crates/rssn",
     funding: "https://opencollective.com/apich-organization/projects/rssn",
     funding_from: "$5",
-    languages: &["Rust", "C", "C++"],
+    languages: &["Rust", "C", "C++", "Python", "Julia", "R"],
     platforms: &["Linux", "macOS", "Windows", "wgpu"],
     stats: &[
-        ("1", "Entry point", "Session::compute"),
+        ("6,373", "Kernel operators", "deterministic manifest"),
         ("6", "Output formats", "text · LaTeX · Typst · plots"),
         ("3", "Execution backends", "tape · Cranelift · GPU"),
-        ("C/C++", "FFI", "rssn.h · rssn.hpp"),
+        ("5", "Language surfaces", "Rust · C/C++ · Py · Jl · R"),
     ],
     features: &[
         Feature {
             icon: "layers",
-            title: "E-graph algebra",
-            body: "Every operation is an identity transformation on a hash-consed DAG: differentiate, integrate, solve and simplify rewrite to an equal closed form.",
+            title: "E-graph & proof checker",
+            body: "Every operation is an identity transformation on a slotted e-graph DAG, paired with a judgment checker for scoped theorems, polynomial signs, and SOS certificates.",
         },
         Feature {
             icon: "compass",
@@ -423,8 +423,8 @@ static AEVIA: ProjectContent = ProjectContent {
         },
         Feature {
             icon: "layers",
-            title: "Functional core",
-            body: "Expressions are values; evaluation is rewriting. The same expression can be inspected symbolically or evaluated numerically.",
+            title: "Functional core & reasoning",
+            body: "Immutable Map<k, v> and Set<a>, scoped assuming blocks, @theorem/@contract verification, and Core IR lowering with exact and approximate arithmetic.",
         },
         Feature {
             icon: "zap",
@@ -443,8 +443,8 @@ static AEVIA: ProjectContent = ProjectContent {
         },
         Feature {
             icon: "book",
-            title: "Editor support",
-            body: "aevia-lsp provides diagnostics, navigation and tasks, with a published book, standard-library reference and specification.",
+            title: "Editor & offline docs",
+            body: "aevia-lsp, DAP debugging, VS Code / JetBrains / Zed / Emacs packages, and offline bilingual manuals with Mermaid rendering.",
         },
     ],
 };

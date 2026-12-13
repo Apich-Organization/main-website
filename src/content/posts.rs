@@ -18,7 +18,46 @@ pub struct Post {
     pub body: &'static str,
 }
 
-pub static ALL: &[Post] = &[RSSN_AEVIA_RELEASE, SPONSORSHIPS, HELLO];
+pub static ALL: &[Post] = &[
+    DECEMBER_2026_UPDATES,
+    RSSN_AEVIA_RELEASE,
+    SPONSORSHIPS,
+    HELLO,
+];
+
+static DECEMBER_2026_UPDATES: Post = Post {
+    slug: "releasing-rssn-0-3-1-aevia-0-1-1-dtact-0-4-0",
+    title: "Releasing RSSN v0.3.1, Aevia v0.1.1, Dtact v0.4.0, and Ensia v0.2.1",
+    summary: "RSSN v0.3.1 brings a unified proof/judgment checker, AArch64 NEON and RISC-V V kernels, and a 6,373-operator manifest; Aevia v0.1.1 adds Map<k, v>, @theorem/@contract verification, and offline manuals; Dtact v0.4.0 adds LoongArch support; Ensia v0.2.1 updates AArch64 and support tiers.",
+    date: "13 December 2026",
+    rfc822: "Sun, 13 Dec 2026 10:45:00 +0000",
+    iso: "2026-12-13",
+    reading_time: "5 min read",
+    tag: "Release",
+    body: r#"
+<p>We shipped a coordinated set of December releases across our core projects today: <a href="/projects/rssn/">RSSN v0.3.1</a>, <a href="/projects/aevia/">Aevia v0.1.1</a>, <a href="/projects/dtact/">Dtact v0.4.0</a>, and <a href="/projects/ensia/">Ensia v0.2.1</a>.</p>
+
+<h2>RSSN v0.3.1</h2>
+<p>RSSN v0.3.1 expands both symbolic reasoning and portable numerical execution:</p>
+<ul>
+  <li><strong>Unified judgment checker</strong>: <code>ProofContext</code> and <code>assuming</code> connect the slotted e-graph, proposition graph, and proof DAG to verify scoped theorems, polynomial signs, sum-of-squares certificates, and Fubini/Tonelli integral interchange.</li>
+  <li><strong>Algebra and calculus</strong>: Risch–Trager–Bronstein integration covers mixed differential towers, algebraic curves, and moving-endpoint parameter integrals; direct F4 Gröbner runs expose matrix and pair statistics via <code>f4_basis_with_stats_in</code>.</li>
+  <li><strong>Portable SIMD &amp; numerics</strong>: AArch64 NEON and RISC-V V (with runtime RV64GC dispatch) now accelerate time stepping, particle updates, and stencils, alongside certified complex root clusters, homotopy tubes, adaptive TT-cross, and complex <code>eval_term</code>.</li>
+  <li><strong>Bindings &amp; manifest</strong>: The deterministic kernel manifest now covers 6,373 operators, all four SDKs (Python on PyPI, Julia with populated <code>Artifacts.toml</code>, R, and C++) share 82 conformance cases, and third-party notices are verified in CI.</li>
+</ul>
+
+<h2>Aevia v0.1.1</h2>
+<p>Built on RSSN 0.3.1, Aevia v0.1.1 strengthens static verification, data structures, and offline documentation:</p>
+<ul>
+  <li><strong>Language &amp; reasoning</strong>: Persistent ordered <code>Map&lt;k, v&gt;</code> joins <code>Set&lt;a&gt;</code> in the Prelude; scoped <code>assuming</code> blocks, <code>Prop</code>, <code>@predicate</code>, <code>@theorem</code>, and callable <code>@contract</code> conditions share a proof context across the AST interpreter and Core IR.</li>
+  <li><strong>Units &amp; numerics</strong>: Contextual inches (<code>in</code>), <code>%</code>, IEC bit/byte prefixes, exact rational affine temperature conversions, symbolic &pi; angle conversions, and general positive p-norms.</li>
+  <li><strong>Offline manuals &amp; editors</strong>: The bilingual book, architecture manual, and language specification render Mermaid diagrams completely offline; <code>aevia doc</code> builds standalone HTML indexes for local and cached packages; VS Code, JetBrains, Zed, Emacs, and Tree-sitter packages are updated to 0.1.1.</li>
+</ul>
+
+<h2>Dtact v0.4.0 and Ensia v0.2.1</h2>
+<p><a href="/projects/dtact/">Dtact v0.4.0</a> adds LoongArch runtime support, unifies AArch64 BTI/PAC handling in the assembly context switchers, and includes scheduler performance optimizations. <a href="/projects/ensia/">Ensia v0.2.1</a> ships AArch64 fixes alongside explicit Tier 0/1/2 platform support documentation.</p>
+"#,
+};
 
 static RSSN_AEVIA_RELEASE: Post = Post {
     slug: "releasing-rssn-0-3-and-aevia-0-1",

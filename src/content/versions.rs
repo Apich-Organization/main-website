@@ -7,15 +7,15 @@
 //! reads from here, so a release only needs one edit.
 
 /// Date this file last changed, ISO 8601.
-pub const UPDATED: &str = "2026-12-11";
+pub const UPDATED: &str = "2026-12-13";
 
-pub const DTACT: &str = "0.3.1";
-pub const ENSIA: &str = "0.2.0";
+pub const DTACT: &str = "0.4.0";
+pub const ENSIA: &str = "0.2.1";
 pub const BINCODE: &str = "3.2.1";
-pub const RSSN: &str = "3.0";
+pub const RSSN: &str = "0.3.1";
 pub const CARGO_SLIDE: &str = "0.7.1";
 pub const VIRTUE: &str = "0.1.3";
-pub const AEVIA: &str = "0.1";
+pub const AEVIA: &str = "0.1.1";
 
 /// `major.minor`, for dependency snippets such as `version = "3.2"`.
 ///
