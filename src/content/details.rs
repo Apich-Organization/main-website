@@ -156,6 +156,7 @@ static DTACT: ProjectDetail = ProjectDetail {
         ("docs.rs", "API reference", "https://docs.rs/dtact"),
         ("Benchmark workflow", "CI report", "https://github.com/Apich-Organization/dtact/actions/workflows/benchmark.yml"),
         ("DOI", "10.5281/zenodo.20002105", "https://doi.org/10.5281/zenodo.20002105"),
+        ("Preprint DOI", "10.5281/zenodo.20998767", "https://doi.org/10.5281/zenodo.20998767"),
         ("Software Heritage", "archived source", "https://archive.softwareheritage.org/swh:1:dir:62bd3423ead4bec1ae8dea921046e96a7e4a1ebc"),
         ("This Week in Rust", "issue 653", "https://this-week-in-rust.org/blog/2026/05/27/this-week-in-rust-653/"),
         ("OpenSSF Best Practices", "project 12962", "https://www.bestpractices.dev/projects/12962"),
@@ -168,9 +169,9 @@ static DTACT: ProjectDetail = ProjectDetail {
 static ENSIA: ProjectDetail = ProjectDetail {
     intro: &[
         "Ensia (OLLVM-Next) is an LLVM-based obfuscation framework that continues the Hikari lineage with a transformation engine rebuilt for LLVM 21 and later (including LLVM 22 and 23+). It targets Linux, Windows (MSVC, clang-cl, MinGW), macOS, iOS and Android, with first-class support for x86_64, AArch64 and i386.",
-        "The design rejects the virtualizer's single point of failure. There is no central interpreter to devirtualise; fifteen passes are interleaved across a twelve-stage non-linear cascade, so the output of each pass is the input of the next and an analyst has to survive the composition rather than defeat one mechanism.",
-        "Four built-in presets (low, mid, high, max) and structured TOML policies (ensia.toml) let teams balance protection strength against code size and compile time. Integration works with both Clang (-fpass-plugin) and Rust (rustc -Z llvm-plugins).",
-        "Support is tiered rather than claimed uniformly: Linux and Windows on x86_64 and AArch64 are release blockers (Tier 0), macOS and FreeBSD follow (Tier 1), and the rest — OpenBSD, iOS, Android, RISC-V, i386 — is best-effort with issue response only (Tier 2).",
+        "The design rejects the virtualizer's single point of failure. There is no central interpreter to devirtualise; fifteen passes (ANTIHOOK, ACDOBF, FCO, ADB, STRCRY, CONSTENC, SUBOBF, MBAOBF, SPLIT, BCF, CSM, CFF, VOBF, INDIBRAN, and FUNCWRA) are interleaved across a twelve-stage non-linear cascade, so the output of each pass is the input of the next and an analyst has to survive the composition rather than defeat one mechanism.",
+        "Four built-in presets (low, mid, high, max) and structured TOML policies (ensia.toml) let teams balance protection strength against code size and compile time. Integration works with both Clang (-fpass-plugin, or -Xclang -load with -mllvm) and Rust (rustc -Z llvm-plugins -C passes=ensia).",
+        "Support is tiered rather than claimed uniformly: Linux and Windows on x86_64 and AArch64 are release blockers (Tier 0), macOS and FreeBSD follow (Tier 1), and the rest — OpenBSD, iOS, Android, RISC-V, i386 — is best-effort with issue response only (Tier 2). Across 79 crackme benchmark targets, the cascade raises symbolic execution timeouts and state explosion dramatically.",
     ],
     mechanisms: &[
         (
@@ -474,6 +475,7 @@ static RSSN: ProjectDetail = ProjectDetail {
         ("Symbolic reasoning", "SYMBOLIC_REASONING.md", "https://github.com/Apich-Organization/rssn/blob/main/docs/SYMBOLIC_REASONING.md"),
         ("Backends", "execution model", "https://github.com/Apich-Organization/rssn/blob/main/docs/BACKENDS.md"),
         ("DOI", "10.6084/m9.figshare.31044715", "https://doi.org/10.6084/m9.figshare.31044715"),
+        ("System Preprint DOI", "10.5281/zenodo.24939442", "https://doi.org/10.5281/zenodo.24939442"),
         ("This Week in Rust", "issue 653", "https://this-week-in-rust.org/blog/2026/05/27/this-week-in-rust-653/"),
     ],
     platform_note: "Linux · macOS · Windows · wgpu",
@@ -641,9 +643,11 @@ static VIRTUE: ProjectDetail = ProjectDetail {
         headers: ["Type / Feature", "Role", "Notes"],
         rows: &[
             ("Parse::new", "Parses struct or enum TokenStream", "Extracts generics, lifetimes, visibility, and attributes"),
+            ("Body::Struct / Enum", "Matches struct fields and enum variants", "Handles Fields::Tuple, Fields::Struct, Fields::Unit"),
             ("Generator::impl_for", "Starts an impl Trait for Type block", "Copies generic parameters and where-clauses automatically"),
             ("FnBuilder", "Declares fn signature, args, and body", "Supports self, &self, &mut self, and custom receivers"),
             ("StreamBuilder", "Typed token stream accumulator", "Replaces quote! with checked token construction"),
+            ("GenerateMod / GenStruct", "Emits helper modules and nested items", "Supports visibility, attributes, and doc comments"),
             ("Error", "Spanned macro diagnostic", "Converts directly to compile_error! via into_token_stream()"),
             ("feature: proc-macro2", "Optional proc-macro2 bridge", "Off by default for zero required dependencies"),
         ],
@@ -753,6 +757,8 @@ static AEVIA: ProjectDetail = ProjectDetail {
         ("Standard library", "reference", "https://aevia.apich.org/stdlib?lang=en"),
         ("Language specification", "single page", "https://github.com/Apich-Organization/aevia/blob/main/Aevia-Language-Specification.en.html"),
         ("Repository", "source + examples", "https://github.com/Apich-Organization/aevia"),
+        ("DOI", "10.6084/m9.figshare.35156686", "https://doi.org/10.6084/m9.figshare.35156686"),
+        ("System Preprint DOI", "10.5281/zenodo.24939442", "https://doi.org/10.5281/zenodo.24939442"),
         ("llms.txt", "for text clients", "https://aevia.apich.org/llms.txt"),
     ],
     platform_note: "Linux · macOS · Windows",

@@ -135,10 +135,10 @@ static ENSIA: ProjectContent = ProjectContent {
     languages: &["C++", "LLVM IR"],
     platforms: &["Linux", "Windows", "macOS", "FreeBSD", "Android", "iOS"],
     stats: &[
-        ("15", "Obfuscation passes", "interleaved, not stacked"),
-        ("12", "Pipeline stages", "cascading"),
-        ("5.6–103.6×", "Binary size expansion", "by domain"),
-        ("2³²", "CSM state space", "Q32 fixed point"),
+        ("15", "Obfuscation passes", "12-stage non-linear cascade"),
+        ("42", "MBA identities", "over Z/(2^n)Z + barriers"),
+        ("LLVM 21+", "21 · 22 · 23+", "Tier 0/1/2 matrix"),
+        ("8", "Crypto domains", "79 crackme targets"),
     ],
     features: &[
         Feature {
@@ -177,7 +177,7 @@ static ENSIA: ProjectContent = ProjectContent {
 static BINCODE: ProjectContent = ProjectContent {
     id: Project::Bincode,
     tagline: "High-performance binary serialization for Rust",
-    summary: "A zero-fluff binary encoder and decoder pair, modernized from the original bincode with SIMD varint scanning, zero-copy relative pointers, bit-packing, and a CBOR front end.",
+    summary: "A zero-fluff binary encoder and decoder pair on Rust edition 2024 with SIMD varint scanning (SSE2/NEON), zero-copy relative pointers, bit-packing, 64-bit schema fingerprinting, RFC 8949 CBOR, and UFA async fiber decoding.",
     category: "Serialization",
     version: versions::BINCODE,
     license: "MIT OR Apache-2.0",
@@ -293,7 +293,7 @@ static CARGO_SLIDE: ProjectContent = ProjectContent {
     license: "AGPL-3.0-or-later",
     repo: "https://github.com/Apich-Organization/cargo-slide",
     docs: "https://docs.rs/cargo-slide",
-    doi: "",
+    doi: "https://doi.org/10.6084/m9.figshare.35156686",
     crate_url: "https://crates.io/crates/cargo-slide",
     funding: "https://opencollective.com/apich-organization/projects/cargo-slide",
     funding_from: "$5",
@@ -348,7 +348,7 @@ static VIRTUE: ProjectContent = ProjectContent {
     license: "MIT OR Apache-2.0",
     repo: "https://github.com/Apich-Organization/virtue",
     docs: "https://docs.rs/virtue-next",
-    doi: "",
+    doi: "https://doi.org/10.6084/m9.figshare.35156686",
     crate_url: "https://crates.io/crates/virtue-next",
     funding: "https://opencollective.com/apich-organization",
     funding_from: "$5",
@@ -357,7 +357,7 @@ static VIRTUE: ProjectContent = ProjectContent {
     stats: &[
         ("0", "Required dependencies", "proc-macro2 is optional"),
         ("{version}", "Current release", "semver-stable"),
-        ("2024", "Rust edition", "modern toolchain"),
+        ("2024", "Rust edition", "MSRV 1.57+ compatible"),
         ("declarative", "Generation style", "typed builder API"),
     ],
     features: &[
@@ -403,7 +403,7 @@ static AEVIA: ProjectContent = ProjectContent {
     license: "Apache-2.0",
     repo: "https://github.com/Apich-Organization/aevia",
     docs: "https://aevia.apich.org/",
-    doi: "",
+    doi: "https://doi.org/10.6084/m9.figshare.35156686",
     crate_url: "",
     funding: "https://opencollective.com/apich-organization/projects/aevia",
     funding_from: "$5",

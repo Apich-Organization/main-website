@@ -27,6 +27,13 @@ const PAPERS: &[Paper] = &[
         venue: "Zenodo",
     },
     Paper {
+        title: "RSSN and Aevia: Unifying E-Graph Symbolic Computing, Dimensional Type Checking, and Portable Execution",
+        doi: "https://doi.org/10.5281/zenodo.24939442",
+        status: "In review",
+        tone: "badge-accent",
+        venue: "Zenodo",
+    },
+    Paper {
         title: "Scheduling with Bounded Information: Correctness, Progress, and Near-Optimal Performance in DTA",
         doi: "https://doi.org/10.5281/zenodo.20998767",
         status: "In review",
