@@ -329,6 +329,7 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 /// but they sit on the same domain and are listed in its sitemap.
 const SIBLING_PROPERTIES: &[&str] = &[
     "https://aevia.apich.org/",
+    "https://benchmark.apich.org/",
     "https://docs.apich.org/",
     "https://forum.apich.org/",
     "https://tou.apich.org/",
@@ -424,6 +425,7 @@ fn llms_txt() -> String {
     out.push_str("- [Home](https://apich.org/): mission, pillars, and featured projects.\n");
     out.push_str("- [Projects](https://apich.org/projects/): index of every maintained project.\n");
     out.push_str("- [Documentation](https://docs.apich.org/): official Mintlify documentation hub across Apich projects.\n");
+    out.push_str("- [Benchmarks](https://benchmark.apich.org/): interactive Rust serialization benchmarks and throughput calculators.\n");
     out.push_str("- [Forum](https://forum.apich.org/): official community forum for discussions, Q&A, and RFCs.\n");
     out.push_str("- [Sponsorship](https://apich.org/sponsor/): Open Collective tiers for the organization and each project.\n");
     out.push_str(
@@ -622,6 +624,7 @@ fn site_json() -> String {
     out.push_str(&format!("  \"email\": {},\n", json_str(EMAIL_GENERAL)));
     out.push_str(&format!("  \"github\": {},\n", json_str(GITHUB_ORG)));
     out.push_str(&format!("  \"docs\": {},\n", json_str(DOCS_SITE)));
+    out.push_str(&format!("  \"benchmarks\": {},\n", json_str(BENCHMARKS_SITE)));
     out.push_str(&format!("  \"forum\": {},\n", json_str(FORUM)));
     out.push_str(&format!(
         "  \"open_collective\": {},\n",

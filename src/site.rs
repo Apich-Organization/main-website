@@ -21,6 +21,7 @@ pub const DISCORD: &str = "https://discord.gg/D5e2czMTT9";
 pub const ZULIP: &str = "https://apich.zulipchat.com/";
 pub const FORUM: &str = "https://forum.apich.org/";
 pub const DOCS_SITE: &str = "https://docs.apich.org/";
+pub const BENCHMARKS_SITE: &str = "https://benchmark.apich.org/";
 pub const STATUS_PAGE: &str = "https://status.apich.org/";
 pub const BLOG_LEGACY: &str = "https://blog.apich.org/";
 

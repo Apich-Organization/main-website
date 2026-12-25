@@ -90,6 +90,11 @@ pub fn Footer() -> impl IntoView {
                             </a>
                         </li>
                         <li>
+                            <a class="footer-link" href=BENCHMARKS_SITE target="_blank" rel="noopener noreferrer">
+                                "Benchmarks"
+                            </a>
+                        </li>
+                        <li>
                             <a class="footer-link" href=FORUM target="_blank" rel="noopener noreferrer">
                                 "Community forum"
                             </a>

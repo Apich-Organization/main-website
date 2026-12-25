@@ -367,6 +367,7 @@ static BINCODE: ProjectDetail = ProjectDetail {
     links: &[
         ("crates.io", "bincode-next", "https://crates.io/crates/bincode-next"),
         ("docs.rs", "API reference", "https://docs.rs/bincode-next"),
+        ("Benchmarks", "serialization suite", "https://benchmark.apich.org/serialization/"),
         ("Specification", "wire format", "https://github.com/Apich-Organization/bincode/blob/main/docs/spec.md"),
         ("Migration guide", "from 1.x / 2.x", "https://github.com/Apich-Organization/bincode/blob/main/docs/migration_guide.md"),
         ("DOI", "10.6084/m9.figshare.31410402", "https://doi.org/10.6084/m9.figshare.31410402"),

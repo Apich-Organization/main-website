@@ -107,6 +107,11 @@ pub fn HomePage() -> impl IntoView {
                         "Documentation hub"
                         <Icon name="arrow-up-right" class="icon-xs" />
                     </a>
+                    <a class="btn btn-ghost" href=BENCHMARKS_SITE target="_blank" rel="noopener noreferrer">
+                        <Icon name="chart" class="icon-sm" />
+                        "Benchmarks"
+                        <Icon name="arrow-up-right" class="icon-xs" />
+                    </a>
                     <span class="block-note">"API documentation, Mintlify guides at docs.apich.org, and a changelog."</span>
                 </div>
             </div>
